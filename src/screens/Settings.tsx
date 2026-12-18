@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { loadStarterContent, removeStarterPack, requestPersistentStorage, starterPackInfo, type StarterPack } from '../db/repo';
 import { gradeInfo, KID_GRADES, type KidGrade } from '../domain/grades';
+import { ActiveHomeworkSettings } from './kids/ActiveHomeworkSettings';
 import { DURATIONS } from '../domain/methods';
 import { useApp } from '../state';
 import { chosenVoice, englishVoices, speak, ttsSupported } from '../speech/tts';
@@ -98,6 +99,7 @@ export function SettingsScreen() {
             </select>
           </div>
         )}
+        {settings.profile === 'kid' && <ActiveHomeworkSettings />}
         {settings.profile === 'kid' && (
           <Segmented
             label={L('Klassenstufe', 'School year')}

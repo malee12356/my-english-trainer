@@ -78,7 +78,12 @@ export function HomeworkScreen() {
           <button className="btn block secondary" disabled={!q || !count} onClick={() => navigate(`/session?mode=homework&method=flashcards&${q}`)}>
             🃏 {L('Mit Karteikarten üben', 'Practise with flashcards')}
           </button>
-          {kid && (
+          {kid && settings.activeHomework && (
+            <a className="btn block secondary" href="#/challenge">
+              🎮 {L('Spielzeit mit aktueller Hausaufgabe verdienen', 'Earn screen time with the current assignment')}
+            </a>
+          )}
+          {kid && !settings.activeHomework && (
             <button className="btn block secondary" disabled={!q || !count} onClick={() => navigate(`/session?mode=challenge&answer=writing&${q}`)}>
               🎮 {L('Als Spielzeit-Challenge', 'As screen-time challenge')}
             </button>

@@ -84,3 +84,54 @@ test('wrongly imported words without unit can be found and deleted at once', asy
   await expect(page.getByText('ruler')).toBeVisible();
   await expect(page.getByText('stakeholder')).toHaveCount(0);
 });
+
+test('saved pages constrain the usual challenge after reload, and can be changed to a unit or cleared', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('pet.skipStarter', '1');
+    localStorage.setItem('pet.profile', 'kid');
+  });
+  await importPasted(page, JSON.stringify([
+    ...BOOK,
+    { english: 'window', german: 'Fenster', unit: 'Unit 3', page: 203 },
+    { english: 'door', german: 'Tür', unit: 'Unit 3', page: 204 },
+    { english: 'deadline', german: 'Frist' },
+  ]));
+  await page.getByRole('button', { name: 'Import bestätigen (8)' }).click();
+  await page.goto('/#/settings');
+  await page.getByLabel('Von Seite', { exact: true }).fill('203');
+  await page.getByLabel('Bis Seite (optional)').fill('204');
+  await page.getByRole('button', { name: 'Hausaufgabe speichern' }).click();
+  await expect(page.getByText('Aktiv: S. 203–204', { exact: false })).toBeVisible();
+
+  await page.goto('/#/home');
+  await page.reload();
+  await page.getByRole('button', { name: /Spielzeit verdienen.*203–204/ }).click();
+  await expect(page.getByText('Aktuelle Hausaufgabe: S. 203–204')).toBeVisible();
+  await expect(page.getByText(/Übe 2 Wörter/)).toBeVisible();
+  await page.getByRole('button', { name: /Mit Schreiben starten/ }).click();
+  const assignedWords: string[] = [];
+  for (let index = 0; index < 2; index++) {
+    await expect(page.getByText(`${index + 1}/2`)).toBeVisible();
+    const word = await page.getByText('Fenster', { exact: true }).isVisible() ? 'Fenster' : 'Tür';
+    await expect(page.getByText(word, { exact: true })).toBeVisible();
+    assignedWords.push(word);
+    await page.getByLabel('Englische Antwort').fill(word === 'Fenster' ? 'window' : 'door');
+    await page.getByRole('button', { name: 'Prüfen' }).click();
+    await page.getByRole('button', { name: 'Weiter' }).click();
+  }
+
+  expect(assignedWords.sort()).toEqual(['Fenster', 'Tür']);
+  await page.goto('/#/settings');
+  await page.getByLabel('Aufgabe festlegen nach').selectOption('unit');
+  await page.getByLabel('Unit für die Hausaufgabe').selectOption('Unit 1');
+  await page.getByRole('button', { name: 'Hausaufgabe speichern' }).click();
+  await expect(page.getByText('Aktiv: Unit 1', { exact: false })).toBeVisible();
+  await page.goto('/#/challenge');
+  await expect(page.getByText(/Übe 3 Wörter/)).toBeVisible();
+  await page.goto('/#/settings');
+  await page.getByRole('button', { name: 'Hausaufgabe entfernen' }).click();
+  await expect(page.getByText('Keine Aufgabe festgelegt.', { exact: false })).toBeVisible();
+  await page.goto('/#/challenge');
+  await expect(page.getByText(/Aktuelle Hausaufgabe:/)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Mit Schreiben starten/ })).toBeVisible();
+});

@@ -195,6 +195,8 @@ export interface Settings {
   kidGrade?: '5-6' | '7-8' | '9-10';
   /** Screen-time challenge: number of words and minutes per correct word. */
   challengeWords?: number;
+  /** Optional assignment that restricts every pupil screen-time challenge. */
+  activeHomework?: { unit: string } | { pageFrom: number; pageTo: number };
   minutesPerWord?: number;
   /** Parental lock (hash of the parent PIN). Locks profile/challenge settings, pack removal and restore. */
   parentLock?: { v: 1; hash: string };

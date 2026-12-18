@@ -5,6 +5,7 @@ import { createBackup, itemsToCsv, itemsToImportJson, restoreBackup, validateBac
 import { addItem, applyImport, autoLoadStarterOnFirstStart, deleteItems, ensureSetup, getSettings, loadSnapshot, recordAnswer, saveSettings, startSession } from '../../src/db/repo';
 import { parseImport, planImport } from '../../src/domain/importer';
 import { deterministicEngine, setEngineForTests } from '../../src/domain/scheduler';
+import { levelInfo, totalXp } from '../../src/domain/gamification';
 import { STARTER_CONTENT } from '../../src/data/starter';
 import type { Task } from '../../src/domain/types';
 
@@ -202,4 +203,30 @@ describe('database migration', () => {
     expect((await upgraded.progress.get('old-1:recall'))?.reps).toBe(3);
     upgraded.close();
   });
+});
+
+it('preserves a 0.9.1 level-5 backup while setting, changing and clearing homework', async () => {
+  const item = await addItem({ english: 'window', german: 'Fenster', unit: 'Unit 3', page: 203 });
+  await saveSettings({ profile: 'kid' });
+  const session = await startSession('all', 'flashcards');
+  await recordAnswer({ task: task(item.id), grade: 4, responseMs: 2000, session, alreadyAnsweredInSession: false });
+  const backup = await createBackup('0.9.1');
+  const log = backup.data.reviewLogs[0];
+  backup.data.reviewLogs = Array.from({ length: 100 }, (_, i) => ({ ...log, id: i + 1 }));
+  const validated = validateBackup(JSON.stringify(backup));
+  expect(validated.ok).toBe(true);
+  await restoreBackup(validated.backup!);
+  const before = await loadSnapshot();
+  const level = (s: typeof before) => levelInfo(totalXp(s.logs, s.sessions));
+  expect(level(before)).toMatchObject({ level: 5, xp: 1000 });
+  for (const activeHomework of [{ pageFrom: 203, pageTo: 204 }, { unit: 'Unit 3' }, undefined]) {
+    await saveSettings({ activeHomework });
+    const after = await loadSnapshot();
+    expect(after.settings.activeHomework).toEqual(activeHomework);
+    expect(level(after)).toEqual(level(before));
+    expect(after.items).toEqual(before.items);
+    expect(after.progress).toEqual(before.progress);
+    expect(after.logs).toEqual(before.logs);
+    expect(after.sessions).toEqual(before.sessions);
+  }
 });

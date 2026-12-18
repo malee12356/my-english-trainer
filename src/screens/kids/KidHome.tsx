@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { dailyMissions, earnedBadges } from '../../domain/gamification';
 import { summarize } from '../../domain/summary';
+import { scopeLabel } from '../../domain/scope';
 import { topicsFor } from '../../domain/topics';
 import { navigate, useApp, useSnapshot } from '../../state';
 import { RobotSays } from '../../ui/Robot';
@@ -69,7 +70,9 @@ export function KidHome() {
           <span className="grow">
             <strong style={{ display: 'block', fontSize: 19 }}>{L('Spielzeit verdienen', 'Earn screen time')}</strong>
             <span className="small muted">
-              {minutesEarnedToday(snap.sessions, now) > 0
+              {settings.activeHomework
+                ? L(`Aktuelle Hausaufgabe: ${scopeLabel(settings.activeHomework, lang)}`, `Current assignment: ${scopeLabel(settings.activeHomework, lang)}`)
+                : minutesEarnedToday(snap.sessions, now) > 0
                 ? L(`Heute schon ${minutesEarnedToday(snap.sessions, now)} Minuten verdient`, `${minutesEarnedToday(snap.sessions, now)} minutes earned today`)
                 : L(`Schwierige Wörter schreiben – ${String(settings.minutesPerWord ?? DEFAULT_MINUTES_PER_WORD).replace('.', ',')} Min. pro richtigem Wort`, `Write tricky words – ${settings.minutesPerWord ?? DEFAULT_MINUTES_PER_WORD} min per correct word`)}
             </span>
