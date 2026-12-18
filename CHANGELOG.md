@@ -2,6 +2,11 @@
 
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
+## [0.9.2] – 2026-12-18
+### Hinzugefügt
+- Im Elternbereich eine aktuelle Hausaufgabe nach Unit oder Buchseiten festlegen, ändern oder entfernen. „Spielzeit verdienen“ nutzt dann nur diese Vokabeln, unsichere zuerst. Ohne aktive Aufgabe bleibt die normale Auswahl erhalten.
+- Die Aufgabe liegt in den bestehenden Einstellungen; kein Zurücksetzen oder Umbau der Lerndaten.
+
 ## [0.9.1] – 2026-11-27
 
 ### Behoben

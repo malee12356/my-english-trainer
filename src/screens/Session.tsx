@@ -34,7 +34,8 @@ export function SessionScreen() {
   const minutes = Number(route.query.get('min') ?? settings.defaultDurationMin) || 15;
   const challenge = route.query.get('mode') === 'challenge';
   const homework = route.query.get('mode') === 'homework';
-  const scopeKey = scopeQuery(scopeFromQuery(route.query));
+  const assigned = challenge && settings.profile === 'kid' ? settings.activeHomework : undefined;
+  const scopeKey = scopeQuery(assigned ?? scopeFromQuery(route.query));
   const answerMode: ChallengeAnswer = route.query.get('answer') === 'speaking' ? 'speaking' : 'writing';
 
   const [snap, setSnap] = useState<Snapshot | null>(null);
