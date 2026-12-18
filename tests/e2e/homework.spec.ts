@@ -97,6 +97,7 @@ test('saved pages constrain the usual challenge after reload, and can be changed
     { english: 'deadline', german: 'Frist' },
   ]));
   await page.getByRole('button', { name: 'Import bestätigen (8)' }).click();
+  await expect(page.getByRole("heading", { name: "Vokabeln" })).toBeVisible();
   await page.goto('/#/settings');
   await page.getByLabel('Von Seite', { exact: true }).fill('203');
   await page.getByLabel('Bis Seite (optional)').fill('204');
