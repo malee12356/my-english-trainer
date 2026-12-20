@@ -1,12 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 import { presetProfile } from './helpers';
 
-async function createSetupMessage(page: Page, pin: string, minutes = '1') {
+async function createSetupMessage(page: Page, pin: string, words = '20') {
   await page.goto('/#/settings');
   await page.getByRole('button', { name: /Schüler-App für mein Kind einrichten/ }).click();
   const sheet = page.getByRole('dialog', { name: 'Schüler-App einrichten' });
   await sheet.getByRole('button', { name: 'Klasse 7–8' }).click();
-  await sheet.getByLabel('Minuten pro richtigem Wort').selectOption(minutes);
+  await sheet.getByLabel('Wörter pro Challenge').selectOption(words);
   await sheet.getByLabel('Eltern-PIN (4–8 Ziffern)').fill(pin);
   await sheet.getByLabel('PIN wiederholen').fill(pin);
   await sheet.getByRole('button', { name: 'Einrichtungs-Nachricht erzeugen' }).click();
@@ -30,7 +30,7 @@ test('parent creates a setup message; the pupil app applies it and is locked', a
   // parent's phone
   await presetProfile(page, 'adult');
   await page.goto('/');
-  const msg = await createSetupMessage(page, '2468', '2');
+  const msg = await createSetupMessage(page, '2468', '25');
 
   // pupil's phone: first start → paste setup code
   const kidCtx = await browser.newContext();
@@ -41,7 +41,7 @@ test('parent creates a setup message; the pupil app applies it and is locked', a
   await sheet.getByRole('button', { name: 'Einrichtung übernehmen' }).click();
   await expect(kid.getByRole('button', { name: "🚀 Los geht's!" })).toBeVisible();
   await kid.getByRole('button', { name: /Spielzeit verdienen/ }).click();
-  await expect(kid.getByText(/2 Minuten Spielzeit/)).toBeVisible();
+  await expect(kid.getByText(/Bis zu 25 Minuten Spielzeit/)).toBeVisible();
 
   // settings are locked: no profile switch, no pack removal, no restore
   await kid.goto('/#/settings');
@@ -69,9 +69,9 @@ test('parent creates a setup message; the pupil app applies it and is locked', a
 test('new rules with the same PIN are accepted without PIN; a different PIN needs the old one', async ({ page, browser }) => {
   await presetProfile(page, 'adult');
   await page.goto('/');
-  const first = await createSetupMessage(page, '2468', '1');
-  const samePin = await createSetupMessage(page, '2468', '2');
-  const otherPin = await createSetupMessage(page, '9999', '0.5');
+  const first = await createSetupMessage(page, '2468', '20');
+  const samePin = await createSetupMessage(page, '2468', '25');
+  const otherPin = await createSetupMessage(page, '9999', '15');
 
   const kidCtx = await browser.newContext();
   const kid = await kidCtx.newPage();
@@ -83,7 +83,7 @@ test('new rules with the same PIN are accepted without PIN; a different PIN need
   await kid.goto('/#/settings');
   await kid.getByRole('button', { name: /Einrichtungscode einfügen/ }).click();
   await (await pasteCode(kid, samePin)).getByRole('button', { name: 'Einrichtung übernehmen' }).click();
-  await expect(kid.getByText(/2 Min\. pro Wort/)).toBeVisible();
+  await expect(kid.getByText(/25 Wörter · 5 richtige = 5 Min\./)).toBeVisible();
 
   await kid.goto('/#/settings');
   await kid.getByRole('button', { name: /Einrichtungscode einfügen/ }).click();
@@ -95,7 +95,7 @@ test('new rules with the same PIN are accepted without PIN; a different PIN need
   await unlock.getByRole('button', { name: 'Entsperren' }).click();
   await expect(kid.getByText('Einrichtung übernommen 🎉')).toBeVisible();
   await kid.goto('/#/settings');
-  await expect(kid.getByLabel('Minuten pro richtigem Wort')).toHaveValue('0.5');
+  await expect(kid.getByLabel('Wörter pro Challenge')).toHaveValue('15');
   await kidCtx.close();
 });
 
@@ -103,7 +103,7 @@ test('setup made in the pupil profile on this phone can be sent via WhatsApp dir
   await presetProfile(page, 'kid');
   await page.goto('/#/settings');
   await page.getByRole('group', { name: 'Klassenstufe' }).getByRole('button', { name: 'Klasse 7–8' }).click();
-  await page.getByLabel('Minuten pro richtigem Wort').selectOption('2');
+  await page.getByLabel('Wörter pro Challenge').selectOption('25');
   await page.getByRole('button', { name: /Eltern-PIN festlegen/ }).click();
   const pin = page.getByRole('dialog', { name: 'Eltern-PIN festlegen' });
   await pin.getByLabel('Neue PIN (4–8 Ziffern)').fill('2468');
@@ -126,6 +126,6 @@ test('setup made in the pupil profile on this phone can be sent via WhatsApp dir
   await kid.getByRole('dialog', { name: 'Einrichtungscode einfügen' }).getByRole('button', { name: 'Einrichtung übernehmen' }).click();
   await expect(kid.getByRole('button', { name: "🚀 Los geht's!" })).toBeVisible();
   await kid.goto('/#/settings');
-  await expect(kid.getByText(/Klasse 7–8 · 20 Wörter · 2 Min\. pro Wort/)).toBeVisible();
+  await expect(kid.getByText(/Klasse 7–8 · 25 Wörter · 5 richtige = 5 Min\./)).toBeVisible();
   await kidCtx.close();
 });

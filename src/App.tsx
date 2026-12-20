@@ -6,6 +6,7 @@ import { useApp } from './state';
 import { IconCards, IconChart, IconGear, IconHome, IconLearn } from './ui/icons';
 import { Home } from './screens/Home';
 import { Learn } from './screens/Learn';
+import { VocabTestScreen } from './screens/VocabTest';
 import { SessionScreen } from './screens/Session';
 import { Vocab } from './screens/Vocab';
 import { SettingsScreen } from './screens/Settings';
@@ -20,6 +21,9 @@ const HomeworkScreen = lazy(() => import('./screens/Homework').then((m) => ({ de
 const SetupLinkScreen = lazy(() => import('./screens/parent/SetupLink').then((m) => ({ default: m.SetupLinkScreen })));
 const ChallengeStart = lazy(() => import('./screens/kids/ChallengeStart').then((m) => ({ default: m.ChallengeStart })));
 const SpeechTestScreen = lazy(() => import('./screens/SpeechTest').then((m) => ({ default: m.SpeechTestScreen })));
+
+const FamilyChildScreen = lazy(() => import('./screens/parent/FamilySetup').then(m => ({ default: m.FamilyChildScreen })));
+const FamilyParentScreen = lazy(() => import('./screens/parent/FamilySetup').then(m => ({ default: m.FamilyParentScreen })));
 
 function UpdateBanner() {
   const { L } = useApp();
@@ -64,11 +68,13 @@ const TABS = [
 ];
 const TAB_OF: Record<string, string> = {
   home: 'home', learn: 'learn', vocab: 'vocab', item: 'vocab', stats: 'stats', settings: 'settings',
-  import: 'settings', prompt: 'settings', backup: 'settings', info: 'settings', 'speech-test': 'settings', challenge: 'home', setup: 'settings', homework: 'learn',
+  import: 'settings', prompt: 'settings', backup: 'settings', info: 'settings', 'speech-test': 'settings', challenge: 'home', setup: 'settings', homework: 'learn', 'vocab-test': 'learn',
 };
 
 export function App() {
   const { route, L, settings, updateSettings } = useApp();
+  const section = route.parts[0] ?? 'home';
+  const familyEntry = section === 'kids' || section === 'parents';
   const [ready, setReady] = useState(false);
   const [needsChoice, setNeedsChoice] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -78,8 +84,8 @@ export function App() {
       .then(() => resolveProfileOnStart())
       .then(async (r) => {
         await updateSettings({}); // reload settings (profile may have been set during start-up)
-        if (r === 'needs-choice') setNeedsChoice(true);
-        else setReady(true);
+        setNeedsChoice(r === 'needs-choice');
+        setReady(true);
       })
       .catch((e: Error) => setError(e.message || String(e)));
   }, []);
@@ -101,7 +107,7 @@ export function App() {
       </main>
     );
   }
-  if (needsChoice) {
+  if (needsChoice && !settings.profileChosen && !familyEntry) {
     return (
       <Welcome
         onDone={async () => {
@@ -114,13 +120,12 @@ export function App() {
   }
   if (!ready) return <main className="page" aria-busy="true" />;
 
-  const section = route.parts[0] ?? 'home';
   const inSession = section === 'session';
   let screen;
   switch (section) {
     case 'learn': screen = <Learn />; break;
     case 'session': screen = <SessionScreen />; break;
-    case 'vocab': screen = <Vocab />; break;
+    case 'vocab': screen = <Vocab key={route.path + '?' + route.query.toString()} />; break;
     case 'item': screen = <ItemEditor id={route.parts[1] ?? 'new'} />; break;
     case 'stats': screen = <Stats />; break;
     case 'settings': screen = <SettingsScreen />; break;
@@ -131,6 +136,9 @@ export function App() {
     case 'speech-test': screen = <SpeechTestScreen />; break;
     case 'challenge': screen = <ChallengeStart />; break;
     case 'setup': screen = <SetupLinkScreen />; break;
+    case 'kids': screen = <FamilyChildScreen />; break;
+    case 'parents': screen = <FamilyParentScreen />; break;
+    case 'vocab-test': screen = <VocabTestScreen />; break;
     case 'homework': screen = <HomeworkScreen />; break;
     default: screen = <Home />;
   }
@@ -140,7 +148,7 @@ export function App() {
     <div className="app">
       <UpdateBanner />
       <Suspense fallback={<main className="page" aria-busy="true" />}>{screen}</Suspense>
-      {!inSession && (
+      {!inSession && !familyEntry && (
         <div className="tabbar">
           <nav aria-label={L('Hauptnavigation', 'Main navigation')}>
             {TABS.map(({ path, de, en, Icon }) => (

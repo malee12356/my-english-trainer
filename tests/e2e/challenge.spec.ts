@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { importPasted } from './helpers';
 
-const WORDS: Record<string, string> = { Hund: 'dog', Katze: 'cat', Pferd: 'horse' };
+const WORDS: Record<string, string> = { Hund: 'dog', Katze: 'cat', Pferd: 'horse', Fisch: 'fish', Vogel: 'bird', Maus: 'mouse' };
 
 test('screen-time challenge: write the English word, earn minutes, share via WhatsApp', async ({ page }) => {
   await page.addInitScript(() => {
@@ -14,16 +14,16 @@ test('screen-time challenge: write the English word, earn minutes, share via Wha
   });
   await page.goto('/');
   await importPasted(page, JSON.stringify(Object.entries(WORDS).map(([german, english]) => ({ english, german, category: 'Family & Animals' }))));
-  await page.getByRole('button', { name: 'Import bestätigen (3)' }).click();
+  await page.getByRole('button', { name: 'Import bestätigen (6)' }).click();
   await expect(page.getByRole('heading', { name: 'Vokabeln' })).toBeVisible();
 
   await page.goto('/#/home');
   await page.getByRole('button', { name: /Spielzeit verdienen/ }).click();
-  await expect(page.getByText(/Übe 3 Wörter/)).toBeVisible();
+  await expect(page.getByText(/6 neue Wörter und 0 Wiederholungen/)).toBeVisible();
   await page.getByRole('button', { name: /Mit Schreiben starten/ }).click();
 
-  for (let i = 0; i < 3; i++) {
-    await expect(page.getByText(`${i + 1}/3`)).toBeVisible();
+  for (let i = 0; i < 6; i++) {
+    await expect(page.getByText(`${i + 1}/6`)).toBeVisible();
     let shown = '';
     for (const g of Object.keys(WORDS)) if (await page.getByText(g, { exact: true }).isVisible()) shown = g;
     expect(shown).not.toBe('');
@@ -36,18 +36,22 @@ test('screen-time challenge: write the English word, earn minutes, share via Wha
     await page.getByRole('button', { name: 'Weiter' }).click();
   }
 
-  await expect(page.getByLabel('Ergebnis')).toContainText('🎮 2 min');
-  await expect(page.getByText('2 von 3 Wörtern richtig')).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Diese Wörter üben wir noch' })).toContainText('horse');
+  await expect(page.getByLabel('Ergebnis')).toContainText('🎮 5 min');
+  await expect(page.getByText('5 von 6 Wörtern richtig')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Alle abgefragten Wörter' })).toContainText('horse');
+  await expect(page.getByRole('region', { name: 'Alle abgefragten Wörter' }).locator('s')).toHaveText('horse');
+  await expect(page.getByRole('region', { name: 'Alle abgefragten Wörter' }).getByRole('listitem')).toHaveCount(6);
   const wa = page.getByRole('link', { name: /Per WhatsApp senden/ });
-  expect(await wa.getAttribute('href')).toMatch(/^https:\/\/wa\.me\/\?text=.*Verdiente%20Spielzeit%3A%202%20Minuten/);
+  expect(await wa.getAttribute('href')).toMatch(/^https:\/\/wa\.me\/\?text=.*Verdiente%20Spielzeit%3A%205%20Minuten/);
 
   await page.getByRole('button', { name: /Fortschritt teilen/ }).click();
   await expect(page.getByText('Geteilt ✓')).toBeVisible();
   const shared = await page.evaluate(() => (window as unknown as { __shared: { text: string; files: string[] }[] }).__shared);
-  expect(shared[0].text).toContain('2 von 3 Wörtern richtig geschrieben');
+  expect(shared[0].text).toContain('5 von 6 Wörtern richtig geschrieben');
+  expect(shared[0].text).toContain('✗ horse');
+  expect(shared[0].text).toContain('✓ dog');
   expect(shared[0].files).toEqual(['english-challenge.png']);
 
   await page.getByRole('button', { name: 'Fertig' }).click();
-  await expect(page.getByText('Heute schon 2 Minuten verdient')).toBeVisible();
+  await expect(page.getByText('Heute schon 5 Minuten verdient')).toBeVisible();
 });

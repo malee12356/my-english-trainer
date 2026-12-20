@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { challengeShareText, earnsReward, minutesEarnedToday, planChallenge } from '../../src/domain/challenge';
+import { challengeShareText, earnsReward, minutesEarnedToday, planChallenge, rewardMinutes } from '../../src/domain/challenge';
 import { draftToItem, parseImport } from '../../src/domain/importer';
 import { indexProgress } from '../../src/domain/planner';
 import { applyReview, deterministicEngine, newProgress, setEngineForTests } from '../../src/domain/scheduler';
-import type { Progress, StudySession } from '../../src/domain/types';
+import type { Progress, ReviewLog, StudySession } from '../../src/domain/types';
 
 const NOW = new Date('2026-11-27T16:00:00');
 beforeAll(() => setEngineForTests(deterministicEngine()));
@@ -19,7 +19,7 @@ const reviewed = (id: string, grade: 1 | 2 | 3 | 4, daysAgo: number, skill: Prog
 const strong = (id: string): Progress[] => (['comprehension', 'recall'] as const).map((s) => ({ ...reviewed(id, 4, 1, s), state: 2, stability: 60, lastGrade: 4 }));
 
 describe('screen-time challenge', () => {
-  it('picks weak words first, then unsure learned words, then new ones – never mastered words', () => {
+  it('mixes fresh and least recently practised words, excluding mastered words', () => {
     const progress = indexProgress([
       reviewed('w5', 1, 2), // weak (lapse/again)
       reviewed('w6', 3, 20), // learned, low recall probability
@@ -29,9 +29,10 @@ describe('screen-time challenge', () => {
     const tasks = planChallenge(items, progress, NOW, 20);
     expect(tasks).toHaveLength(20);
     const ids = tasks.map((t) => t.itemId);
-    expect(ids[0]).toBe('w5');
+    expect(ids[0]).toBe('w0');
+    expect(ids).toContain('w5');
     expect(ids.indexOf('w6')).toBeLessThan(ids.indexOf('w7'));
-    expect(ids.slice(3)).toEqual(expect.arrayContaining(['w0', 'w1']));
+    expect(ids).toEqual(expect.arrayContaining(['w0', 'w1']));
     expect(ids).not.toContain('w8');
     expect(tasks.every((t) => t.method === 'writing' && t.skill === 'writing' && t.direction === 'de-en')).toBe(true);
   });
@@ -43,6 +44,27 @@ describe('screen-time challenge', () => {
     expect(planChallenge(items.map((i) => ({ ...i, archived: true })), indexProgress([]), NOW)).toHaveLength(0);
   });
 
+  it('introduces the next ten distinct words even with many weak reviews', () => {
+    const progress = indexProgress(items.slice(0, 20).map(i => reviewed(i.id, 1, 0, 'writing')));
+    const round = planChallenge(items, progress, NOW);
+    expect(round.filter(t => t.isNew).map(t => t.itemId)).toEqual(items.slice(20).map(i => i.id));
+    expect(new Set(round.map(t => t.itemId)).size).toBe(20);
+  });
+
+  it('pauses after five different successful rounds, then allows a later review', () => {
+    const logs: ReviewLog[] = Array.from({ length: 5 }, (_, i) => ({
+      itemId: 'w0', skill: 'writing', method: 'writing', topic: 'all', grade: 3,
+      scheduled: true, correct: true, responseMs: 200, sessionId: String(i),
+      ts: new Date(NOW.getTime() - (5-i) * 60_000).toISOString(),
+    }));
+    expect(planChallenge(items.slice(0, 1), indexProgress([]), NOW, 20, 'writing', logs)).toHaveLength(0);
+    expect(planChallenge(items.slice(0, 1), indexProgress([]), new Date(NOW.getTime() + 3 * 86_400_000), 20, 'writing', logs)).toHaveLength(1);
+  });
+
+  it('awards only completed blocks of five', () => {
+    expect([0, 4, 5, 9, 10, 18, 20].map(rewardMinutes)).toEqual([0, 0, 5, 5, 10, 15, 20]);
+  });
+
   it('only exactly right written answers earn time; recognised speech counts', () => {
     expect([1, 2, 3, 4].map((g) => earnsReward(g as 1, 'writing'))).toEqual([false, false, true, true]);
     expect([1, 2, 3].map((g) => earnsReward(g as 1, 'speaking'))).toEqual([false, true, true]);
@@ -51,8 +73,9 @@ describe('screen-time challenge', () => {
   it('sums today’s earned minutes and builds the share text', () => {
     const s = (startedAt: string, rewardMinutes?: number, kind?: 'challenge'): StudySession => ({ id: startedAt, startedAt, activeMs: 0, topic: 'all', method: 'writing', answered: 20, correct: 10, kind, rewardMinutes });
     expect(minutesEarnedToday([s('2026-11-27T10:00:00', 12, 'challenge'), s('2026-11-27T12:00:00', 5, 'challenge'), s('2026-11-26T12:00:00', 9, 'challenge'), s('2026-11-27T13:00:00', 99)], NOW)).toBe(17);
-    const text = challengeShareText({ total: 20, correct: 14, minutes: 14, wrong: [], answer: 'writing', finishedAt: NOW });
+    const text = challengeShareText({ total: 20, correct: 14, minutes: 10, words: [{ id: 'a', english: 'umbrella', german: 'Regenschirm', correct: false }], answer: 'writing', finishedAt: NOW });
     expect(text).toContain('14 von 20 Wörtern richtig geschrieben');
-    expect(text).toContain('Verdiente Spielzeit: 14 Minuten');
+    expect(text).toContain('Verdiente Spielzeit: 10 Minuten');
+    expect(text).toContain('✗ umbrella');
   });
 });

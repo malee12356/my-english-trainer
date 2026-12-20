@@ -2,6 +2,7 @@
 import { db } from './db';
 import { createSnapshot } from './snapshots';
 import { draftToItem, mergeDraft, parseImport, planImport, type ImportPlan } from '../domain/importer';
+import { planFamilyVocab, type FamilyPackage } from '../domain/familyPackage';
 import { uuid } from '../domain/ids';
 import { applyReview, newProgress, progressId } from '../domain/scheduler';
 import { cleanText, itemKey } from '../domain/text';
@@ -152,35 +153,37 @@ export interface ImportResult {
 export async function applyImport(plan: ImportPlan, source?: string, origin: Item['origin'] = 'import'): Promise<ImportResult> {
   if (origin !== 'starter') await createSnapshot('Vor dem Import');
   const d = db();
+  return d.transaction('rw', d.items, d.categories, () => writeImport(d, plan, source, origin));
+}
+
+async function writeImport(d: ReturnType<typeof db>, plan: ImportPlan, source?: string, origin: Item['origin'] = 'import'): Promise<ImportResult> {
   const now = new Date().toISOString();
   const res: ImportResult = { added: 0, updated: 0, skipped: 0, categoriesCreated: 0 };
-  await d.transaction('rw', d.items, d.categories, async () => {
-    const existingCats = new Set((await d.categories.toArray()).map((c) => c.id));
-    for (const c of plan.newCategories) {
-      if (!existingCats.has(c.id)) {
-        await d.categories.add({ id: c.id, name: c.name, builtin: false, created_at: now });
-        existingCats.add(c.id);
-        res.categoriesCreated++;
-      }
+  const existingCats = new Set((await d.categories.toArray()).map((c) => c.id));
+  for (const c of plan.newCategories) {
+    if (!existingCats.has(c.id)) {
+      await d.categories.add({ id: c.id, name: c.name, builtin: false, created_at: now });
+      existingCats.add(c.id);
+      res.categoriesCreated++;
     }
-    for (const row of plan.rows) {
-      if (!row.draft || row.action === 'skip') {
-        res.skipped++;
+  }
+  for (const row of plan.rows) {
+    if (!row.draft || row.action === 'skip') {
+      res.skipped++;
+      continue;
+    }
+    const draft = source && !row.draft.source ? { ...row.draft, source } : row.draft;
+    if (row.action === 'update' && row.existingId) {
+      const cur = await d.items.get(row.existingId);
+      if (cur) {
+        await d.items.put(mergeDraft(cur, draft, now));
+        res.updated++;
         continue;
       }
-      const draft = source && !row.draft.source ? { ...row.draft, source } : row.draft;
-      if (row.action === 'update' && row.existingId) {
-        const cur = await d.items.get(row.existingId);
-        if (cur) {
-          await d.items.put(mergeDraft(cur, draft, now));
-          res.updated++;
-          continue;
-        }
-      }
-      await d.items.add(draftToItem(draft, uuid(), now, origin));
-      res.added++;
     }
-  });
+    await d.items.add(draftToItem(draft, uuid(), now, origin));
+    res.added++;
+  }
   return res;
 }
 
@@ -412,4 +415,32 @@ export async function applySetup(cfg: import('../domain/parental').SetupConfig):
     ...(empty ? KID_DEFAULTS : {}),
   });
   if (empty) await autoLoadStarterOnFirstStart('kid');
+}
+
+
+/** Atomically adopt parent settings and optional additional vocabulary without changing history. */
+export async function applyFamilyPackage(data: FamilyPackage, expectedLockHash: string | undefined, mayChangeLock: boolean) {
+  const d = db();
+  await createSnapshot('Vor dem Elternpaket');
+  return d.transaction('rw', d.settings, d.items, d.categories, async () => {
+    const current = { ...DEFAULT_SETTINGS, ...(await d.settings.get('settings')) };
+    const hash = current.parentLock?.hash;
+    if (hash !== expectedLockHash || (hash && hash !== data.setup.lock.hash && !mayChangeLock))
+      throw new Error('parent-lock');
+    const [items, cats] = await Promise.all([d.items.toArray(), d.categories.toArray()]);
+    const plan = planFamilyVocab(data.vocab, items, cats);
+    const imported = plan ? await writeImport(d, plan, 'family-package') : null;
+    await d.settings.put({
+      ...current,
+      ...(!current.profileChosen ? KID_DEFAULTS : {}),
+      profile: 'kid',
+      profileChosen: true,
+      kidGrade: data.setup.grade,
+      challengeWords: data.setup.words,
+      minutesPerWord: 1,
+      parentLock: data.setup.lock,
+      ...(data.assignment ? { activeHomework: data.assignment } : {}),
+    });
+    return imported?.added ?? 0;
+  });
 }

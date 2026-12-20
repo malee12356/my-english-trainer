@@ -128,8 +128,8 @@ export function SetupCodeSheet({ open, onClose, onApplied, initialText = '' }: {
         {cfg && (
           <div className="banner ok small">
             {L(
-              `Schüler · ${gradeInfo(cfg.grade).de} · ${cfg.words} Wörter pro Challenge · ${String(cfg.minutesPerWord).replace('.', ',')} Min. pro Wort · mit Eltern-PIN`,
-              `Pupil · ${gradeInfo(cfg.grade).en} · ${cfg.words} words · ${cfg.minutesPerWord} min per word · parent PIN`,
+              `Schüler · ${gradeInfo(cfg.grade).de} · ${cfg.words} Wörter pro Challenge · 5 richtige = 5 Min. · mit Eltern-PIN`,
+              `Pupil · ${gradeInfo(cfg.grade).en} · ${cfg.words} words · 5 correct = 5 min · parent PIN`,
             )}
           </div>
         )}
@@ -148,7 +148,6 @@ export function SetupGeneratorSheet({ open, onClose }: { open: boolean; onClose:
   const { L } = useApp();
   const [grade, setGrade] = useState<KidGrade>('5-6');
   const [words, setWords] = useState(20);
-  const [mpw, setMpw] = useState(1);
   const [a, setA] = useState('');
   const [b, setB] = useState('');
   const [message, setMessage] = useState('');
@@ -162,7 +161,7 @@ export function SetupGeneratorSheet({ open, onClose }: { open: boolean; onClose:
   const ok = PIN_RE.test(a) && a === b;
   const appUrl = `${location.origin}${location.pathname}`;
   const create = async () => {
-    const cfg: SetupConfig = { v: 1, profile: 'kid', grade, words, minutesPerWord: mpw, lock: await makeLock(a) };
+    const cfg: SetupConfig = { v: 1, profile: 'kid', grade, words, minutesPerWord: 1, lock: await makeLock(a) };
     setMessage(setupMessage(cfg, appUrl));
   };
   const sel = { width: 'auto', minHeight: 38, padding: '6px 32px 6px 10px', backgroundPosition: 'calc(100% - 18px) 16px, calc(100% - 12px) 16px' } as const;
@@ -177,9 +176,7 @@ export function SetupGeneratorSheet({ open, onClose }: { open: boolean; onClose:
             <select className="select" style={sel} value={words} onChange={(e) => setWords(Number(e.target.value))} aria-label={L('Wörter pro Challenge', 'Words per challenge')}>
               {[10, 15, 20, 25, 30].map((n) => <option key={n} value={n}>{n} {L('Wörter', 'words')}</option>)}
             </select>
-            <select className="select" style={sel} value={mpw} onChange={(e) => setMpw(Number(e.target.value))} aria-label={L('Minuten pro richtigem Wort', 'Minutes per correct word')}>
-              {[0.5, 1, 2].map((n) => <option key={n} value={n}>{String(n).replace('.', ',')} {L('Min/Wort', 'min/word')}</option>)}
-            </select>
+            <span className="small">{L('5 richtige = 5 Min.', '5 correct = 5 min')}</span>
           </div>
           <PinInput value={a} onChange={setA} label={L('Eltern-PIN (4–8 Ziffern)', 'Parent PIN (4–8 digits)')} />
           <PinInput value={b} onChange={setB} label={L('PIN wiederholen', 'Repeat PIN')} />
@@ -234,8 +231,8 @@ export function ShareCurrentSetupSheet({ open, onClose }: { open: boolean; onClo
         <div className="stack">
           <div className="banner ok small">
             {L(
-              `Schüler · ${gradeInfo(settings.kidGrade).de} · ${settings.challengeWords ?? 20} Wörter · ${String(settings.minutesPerWord ?? 1).replace('.', ',')} Min. pro Wort · mit deiner Eltern-PIN`,
-              `Pupil · ${gradeInfo(settings.kidGrade).en} · ${settings.challengeWords ?? 20} words · ${settings.minutesPerWord ?? 1} min per word · your parent PIN`,
+              `Schüler · ${gradeInfo(settings.kidGrade).de} · ${settings.challengeWords ?? 20} Wörter · 5 richtige = 5 Min. · mit deiner Eltern-PIN`,
+              `Pupil · ${gradeInfo(settings.kidGrade).en} · ${settings.challengeWords ?? 20} words · 5 correct = 5 min · your parent PIN`,
             )}
           </div>
           <SetupMessageActions message={message} />

@@ -69,6 +69,7 @@ test('wrongly imported words without unit can be found and deleted at once', asy
   await page.goto('/');
   await importPasted(page, JSON.stringify([...BOOK.slice(0, 2), { english: 'stakeholder', german: 'Interessengruppe' }, { english: 'deadline', german: 'Frist' }]));
   await page.getByRole('button', { name: 'Import bestätigen (4)' }).click();
+  await expect(page.getByRole('heading', { name: 'Vokabeln' })).toBeVisible();
   await page.goto('/#/vocab?unit=__none__');
   await expect(page.getByText('stakeholder')).toBeVisible();
   await expect(page.getByText('deadline')).toBeVisible();
@@ -108,7 +109,7 @@ test('saved pages constrain the usual challenge after reload, and can be changed
   await page.reload();
   await page.getByRole('button', { name: /Spielzeit verdienen.*203–204/ }).click();
   await expect(page.getByText('Aktuelle Hausaufgabe: S. 203–204')).toBeVisible();
-  await expect(page.getByText(/Übe 2 Wörter/)).toBeVisible();
+  await expect(page.getByText(/2 neue Wörter und 0 Wiederholungen/)).toBeVisible();
   await page.getByRole('button', { name: /Mit Schreiben starten/ }).click();
   const assignedWords: string[] = [];
   for (let index = 0; index < 2; index++) {
@@ -128,11 +129,36 @@ test('saved pages constrain the usual challenge after reload, and can be changed
   await page.getByRole('button', { name: 'Hausaufgabe speichern' }).click();
   await expect(page.getByText('Aktiv: Unit 1', { exact: false })).toBeVisible();
   await page.goto('/#/challenge');
-  await expect(page.getByText(/Übe 3 Wörter/)).toBeVisible();
+  await expect(page.getByText(/3 neue Wörter und 0 Wiederholungen/)).toBeVisible();
   await page.goto('/#/settings');
   await page.getByRole('button', { name: 'Hausaufgabe entfernen' }).click();
   await expect(page.getByText('Keine Aufgabe festgelegt.', { exact: false })).toBeVisible();
   await page.goto('/#/challenge');
   await expect(page.getByText(/Aktuelle Hausaufgabe:/)).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Mit Schreiben starten/ })).toBeVisible();
+});
+
+test('pupil can assemble a vocabulary test and gets feedback only at the end', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('pet.skipStarter', '1');
+    localStorage.setItem('pet.profile', 'kid');
+  });
+  await importPasted(page, JSON.stringify([
+    { english: 'umbrella', german: 'Regenschirm', unit: 'Unit 4', page: 203, example_en: 'Take an umbrella today.' },
+    { english: 'wet', german: 'nass', unit: 'Unit 4', page: 204 },
+  ]));
+  await page.getByRole('button', { name: 'Import bestätigen (2)' }).click();
+  await expect(page.getByRole('heading', { name: 'Vokabeln' })).toBeVisible();
+  await page.goto('/#/vocab-test');
+  await page.getByRole('button', { name: 'Eigene Auswahl' }).click();
+  await page.getByLabel('Vokabeln suchen').fill('Regenschirm');
+  await page.getByRole('checkbox', { name: /umbrella/i }).check();
+  await expect(page.getByText('1 von 1 Wörtern im Test', { exact: false })).toBeVisible();
+  await page.getByRole('button', { name: 'Vokabeltest starten' }).click();
+  await expect(page.getByText('Take an _____ today.')).toBeVisible();
+  await expect(page.getByText('Testergebnis', { exact: false })).toHaveCount(0);
+  await page.getByLabel('Fehlendes Wort auf Englisch').fill('umbrella');
+  await page.getByRole('button', { name: 'Weiter' }).click();
+  await expect(page.getByRole('heading', { name: 'Testergebnis: 1 / 1' })).toBeVisible();
+  await expect(page.getByText('umbrella', { exact: true })).toBeVisible();
 });

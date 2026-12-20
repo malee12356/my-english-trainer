@@ -1,15 +1,7 @@
-/**
- * "Spielzeit verdienen" (screen-time challenge) for the pupils profile.
- *
- * - Picks the words the learner does NOT know well yet: weak words first,
- *   then learned-but-unsure words (lowest recall probability), then new ones.
- *   Mastered words are never used.
- * - Only active answers: writing (German → type English) or speaking.
- * - Reward: minutes per word answered correctly on the first try.
- */
+/** Local screen-time challenge planning and results. */
 import { itemStatus, weakness, type ProgressIndex } from './planner';
 import { retrievability } from './scheduler';
-import type { Grade, Item, Progress, StudySession, Task } from './types';
+import type { Grade, Item, Progress, ReviewLog, StudySession, Task } from './types';
 import { dayKey } from './stats';
 
 export type ChallengeAnswer = 'writing' | 'speaking';
@@ -17,32 +9,52 @@ export type ChallengeAnswer = 'writing' | 'speaking';
 export const DEFAULT_CHALLENGE_WORDS = 20;
 export const DEFAULT_MINUTES_PER_WORD = 1;
 
-export function planChallenge(items: Item[], progress: ProgressIndex, now: Date, n = DEFAULT_CHALLENGE_WORDS, answer: ChallengeAnswer = 'writing'): Task[] {
-  const scored = items
-    .filter((i) => !i.archived)
-    .map((item) => {
-      const prog = progress.get(item.id);
-      const status = itemStatus(item, prog, now).status;
-      const learned = (Object.values(prog ?? {}) as (Progress | undefined)[]).filter((p): p is Progress => !!p && p.reps > 0);
-      const r = learned.length ? Math.min(...learned.map((p) => retrievability(p, now))) : null;
-      return { item, status, weak: weakness(item, prog).score, r };
-    })
-    .filter((x) => x.status !== 'mastered');
-  const bucket = (x: (typeof scored)[number]) => (x.weak > 0 ? 0 : x.r !== null ? 1 : 2);
-  scored.sort(
-    (a, b) =>
-      bucket(a) - bucket(b) ||
-      b.weak - a.weak ||
-      (a.r ?? 1) - (b.r ?? 1) ||
-      a.item.created_at.localeCompare(b.item.created_at),
-  );
-  return scored.slice(0, Math.max(1, n)).map(({ item }) => ({
+export function rewardMinutes(correct: number): number {
+  return Math.floor(Math.max(0, correct) / 5) * 5;
+}
+
+export function planChallenge(items: Item[], progress: ProgressIndex, now: Date, n = DEFAULT_CHALLENGE_WORDS, answer: ChallengeAnswer = 'writing', logs: ReviewLog[] = []): Task[] {
+  const cutoff = now.getTime() - 2 * 86_400_000;
+  const recent = new Map<string, { last: string; streak: number; stopped: boolean; sessions: Set<string> }>();
+  for (const log of [...logs].sort((a, b) => b.ts.localeCompare(a.ts) || (b.id ?? 0) - (a.id ?? 0))) {
+    if (log.skill !== 'writing' && log.skill !== 'speaking') continue;
+    const state = recent.get(log.itemId) ?? { last: log.ts, streak: 0, stopped: false, sessions: new Set<string>() };
+    recent.set(log.itemId, state);
+    if (state.stopped || state.sessions.has(log.sessionId)) continue;
+    state.sessions.add(log.sessionId);
+    if (!earnsReward(log.grade, log.skill)) state.stopped = true;
+    else state.streak++;
+  }
+  const picked = items.filter((item) => !item.archived).flatMap((item) => {
+    const prog = progress.get(item.id);
+    const learned = (Object.values(prog ?? {}) as (Progress | undefined)[]).filter((p): p is Progress => !!p && p.answered > 0);
+    const history = recent.get(item.id);
+    if (itemStatus(item, prog, now).status === 'mastered' || (history && history.streak >= 5 && Date.parse(history.last) > cutoff)) return [];
+    return [{
+      item,
+      fresh: !history && !learned.length,
+      last: history?.last ?? learned.map(p => p.last_review ?? '').sort().at(-1) ?? '',
+      weak: weakness(item, prog).score,
+      recall: learned.length ? Math.min(...learned.map(p => retrievability(p, now))) : 1,
+    }];
+  });
+  const limit = Math.max(1, n);
+  const fresh = picked.filter(p => p.fresh).sort((a, b) =>
+    (a.item.page ?? Infinity) - (b.item.page ?? Infinity) ||
+    a.item.created_at.localeCompare(b.item.created_at) || a.item.id.localeCompare(b.item.id));
+  const repeats = picked.filter(p => !p.fresh).sort((a, b) =>
+    a.last.localeCompare(b.last) || b.weak - a.weak || a.recall - b.recall || a.item.id.localeCompare(b.item.id));
+  const newCount = Math.min(fresh.length, Math.max(Math.ceil(limit / 2), limit - repeats.length));
+  const newWords = fresh.slice(0, newCount);
+  const oldWords = repeats.slice(0, limit - newCount);
+  const round = newWords.flatMap((word, i) => oldWords[i] ? [word, oldWords[i]] : [word]).concat(oldWords.slice(newWords.length));
+  return round.map(({ item, fresh: isNew }) => ({
     itemId: item.id,
     method: answer,
     skill: answer === 'speaking' ? 'speaking' : 'writing',
     direction: 'de-en',
     practice: false,
-    isNew: !progress.get(item.id),
+    isNew,
   }));
 }
 
@@ -55,17 +67,19 @@ export interface ChallengeResult {
   total: number;
   correct: number;
   minutes: number;
-  wrong: { english: string; german: string }[];
+  words: { id: string; english: string; german: string; correct: boolean }[];
   answer: ChallengeAnswer;
   finishedAt: Date;
 }
 
 export function challengeShareText(r: ChallengeResult, lang: 'de' | 'en' = 'de'): string {
   const date = r.finishedAt.toLocaleString(lang === 'de' ? 'de-DE' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+  const list = r.words.map(w => `${w.correct ? "✓" : "✗"} ${w.english} · ${w.german}`).join("\n");
+  const detail = list ? `\n\n${list}` : "";
   if (lang === 'en') {
-    return `🤖 English challenge done!\n✅ ${r.correct} of ${r.total} words ${r.answer === 'writing' ? 'written' : 'spoken'} correctly\n🎮 Screen time earned: ${r.minutes} minutes\n📅 ${date}`;
+    return `🤖 English challenge done!\n✅ ${r.correct} of ${r.total} words ${r.answer === 'writing' ? 'written' : 'spoken'} correctly\n🎮 Screen time earned: ${r.minutes} minutes\n📅 ${date}${detail}`;
   }
-  return `🤖 English-Challenge geschafft!\n✅ ${r.correct} von ${r.total} Wörtern richtig ${r.answer === 'writing' ? 'geschrieben' : 'gesprochen'}\n🎮 Verdiente Spielzeit: ${r.minutes} Minuten\n📅 ${date}`;
+  return `🤖 English-Challenge geschafft!\n✅ ${r.correct} von ${r.total} Wörtern richtig ${r.answer === 'writing' ? 'geschrieben' : 'gesprochen'}\n🎮 Verdiente Spielzeit: ${r.minutes} Minuten\n📅 ${date}${detail}`;
 }
 
 /** Minutes of screen time earned today (all challenges). */
