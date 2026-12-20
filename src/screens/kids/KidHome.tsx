@@ -6,7 +6,7 @@ import { topicsFor } from '../../domain/topics';
 import { navigate, useApp, useSnapshot } from '../../state';
 import { RobotSays } from '../../ui/Robot';
 import { LevelCard, useKidProgress } from './KidParts';
-import { DEFAULT_MINUTES_PER_WORD, minutesEarnedToday } from '../../domain/challenge';
+import { minutesEarnedToday } from '../../domain/challenge';
 
 const TOPIC_COLORS = ['purple', 'teal', 'orange', 'pink', 'blue', 'yellow'];
 
@@ -74,7 +74,7 @@ export function KidHome() {
                 ? L(`Aktuelle Hausaufgabe: ${scopeLabel(settings.activeHomework, lang)}`, `Current assignment: ${scopeLabel(settings.activeHomework, lang)}`)
                 : minutesEarnedToday(snap.sessions, now) > 0
                 ? L(`Heute schon ${minutesEarnedToday(snap.sessions, now)} Minuten verdient`, `${minutesEarnedToday(snap.sessions, now)} minutes earned today`)
-                : L(`Schwierige Wörter schreiben – ${String(settings.minutesPerWord ?? DEFAULT_MINUTES_PER_WORD).replace('.', ',')} Min. pro richtigem Wort`, `Write tricky words – ${settings.minutesPerWord ?? DEFAULT_MINUTES_PER_WORD} min per correct word`)}
+                : L('Neue Wörter und Wiederholungen · je 5 richtige = 5 Min.', 'New words and review · 5 correct = 5 min')}
             </span>
           </span>
           <span className="btn small">{L('Los', 'Go')}</span>
@@ -88,6 +88,16 @@ export function KidHome() {
           </span>
           <span className="btn small">{L('Los', 'Go')}</span>
         </button>
+
+        <button className="kid-card purple" style={{ border: 0, textAlign: 'left', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 12 }} onClick={() => navigate('/vocab-test')}>
+          <span style={{ fontSize: 40 }} aria-hidden="true">📝</span>
+          <span className="grow">
+            <strong style={{ display: 'block', fontSize: 19 }}>{L('Vokabeltest üben', 'Practise a vocabulary test')}</strong>
+            <span className="small muted">{L('Seiten, Unit oder eigene Auswahl', 'Pages, unit, or your own selection')}</span>
+          </span>
+        </button>
+
+        <a className="btn secondary block" href="#/kids">{L('Mit Eltern einrichten', 'Set up with a parent')}</a>
 
         <section className="kid-card yellow" aria-label={L('Tagesmissionen', 'Daily missions')}>
           <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8 }}>

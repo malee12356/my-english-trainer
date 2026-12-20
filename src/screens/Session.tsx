@@ -22,7 +22,7 @@ import { createSnapshot } from '../db/snapshots';
 import { BackupNudge } from '../ui/BackupNudge';
 import { ChallengeSummary } from './kids/ChallengeSummary';
 import { hasScope, inScope, planHomework, scopeFromQuery, scopeLabel, scopeQuery } from '../domain/scope';
-import { DEFAULT_CHALLENGE_WORDS, DEFAULT_MINUTES_PER_WORD, earnsReward, planChallenge, type ChallengeAnswer, type ChallengeResult } from '../domain/challenge';
+import { DEFAULT_CHALLENGE_WORDS, earnsReward, planChallenge, rewardMinutes, type ChallengeAnswer, type ChallengeResult } from '../domain/challenge';
 
 const MAX_IDLE_MS = 60_000;
 const MAX_REPEATS = 2;
@@ -70,7 +70,7 @@ export function SessionScreen() {
       const scope = scopeFromQuery(new URLSearchParams(scopeKey));
       const scopedItems = hasScope(scope) ? s.items.filter((i) => inScope(i, scope)) : s.items;
       const tasks = challenge
-        ? planChallenge(scopedItems, indexProgress(s.progress), new Date(), s.settings.challengeWords ?? DEFAULT_CHALLENGE_WORDS, answerMode === 'speaking' && sttUsable ? 'speaking' : 'writing')
+        ? planChallenge(scopedItems, indexProgress(s.progress), new Date(), s.settings.challengeWords ?? DEFAULT_CHALLENGE_WORDS, answerMode === 'speaking' && sttUsable ? 'speaking' : 'writing', s.logs)
         : homework
           ? planHomework(scopedItems, indexProgress(s.progress), scope, method === 'writing' ? 'writing' : 'flashcards')
           : planSession(s.items, indexProgress(s.progress), {
@@ -152,8 +152,11 @@ export function SessionScreen() {
       const result: ChallengeResult = {
         total: queue.length,
         correct,
-        minutes: correct * (settings.minutesPerWord ?? DEFAULT_MINUTES_PER_WORD),
-        wrong: results.filter(([, ok]) => !ok).map(([id]) => itemsById.get(id)).filter((i): i is NonNullable<typeof i> => !!i).map((i) => ({ english: i.english, german: i.german })),
+        minutes: rewardMinutes(correct),
+        words: results.flatMap(([id, correct]) => {
+          const word = itemsById.get(id);
+          return word ? [{ id, english: word.english, german: word.german, correct }] : [];
+        }),
         answer: queue.some((t) => t.method === 'speaking') ? 'speaking' : 'writing',
         finishedAt: new Date(),
       };
@@ -193,7 +196,7 @@ export function SessionScreen() {
         </div>
         {challenge ? (
           <span key={stats.answered} className="xp-pill xp-pop" aria-label={L('verdiente Minuten', 'minutes earned')}>
-            🎮 {[...rewards.current.values()].filter(Boolean).length * (settings.minutesPerWord ?? DEFAULT_MINUTES_PER_WORD)} min
+            🎮 {rewardMinutes([...rewards.current.values()].filter(Boolean).length)} min
           </span>
         ) : (
           kid && (

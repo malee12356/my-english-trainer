@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.9.3] – 2026-12-20
+
+- Eigene Einstiege für Kids und Eltern; QR-Code zum Elternbereich, Foto-Prompt und privates Elternpaket mit Vorschau.
+- Bebilderte Kurzanleitung im Ordner docs.
+- Spielzeit-Challenge mischt neue Vokabeln und Wiederholungen, pausiert Wörter nach fünf richtigen Runden für zwei Tage und vergibt Minuten in Fünferblöcken.
+- Ergebnis und teilbare Karte zeigen alle abgefragten Wörter jeweils als richtig oder falsch.
+- Separater Vokabeltest nach Seiten, Unit oder eigener Auswahl, mit Lückensätzen aus vorhandenen Beispielen und Auswertung am Ende.
+- Keine Änderung am lokalen Datenschema und keine rückwirkende Änderung verdienter Spielzeit.
+
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionierung nach [SemVer](https://semver.org/lang/de/).
 
 ## [0.9.2] – 2026-12-18

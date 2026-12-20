@@ -27,6 +27,10 @@ export function Welcome({ onDone }: { onDone: () => void }) {
         <p className="subtitle">Wer lernt mit dieser App?</p>
       </div>
       <div className="stack">
+        <nav className="row wrap" aria-label="Direkteinstieg">
+          <a className="btn small secondary" href="#/parents">Für Eltern</a>
+          <a className="btn small secondary" href="#/kids">My English Trainer Kids</a>
+        </nav>
         <div className="welcome-choice kid-card purple" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
           <div className="row">
             <span style={{ fontSize: 40 }} aria-hidden="true">🎒</span>

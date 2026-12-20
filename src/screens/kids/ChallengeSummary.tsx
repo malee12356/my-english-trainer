@@ -1,21 +1,27 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { challengeShareText, type ChallengeResult } from '../../domain/challenge';
 import { useApp } from '../../state';
 import { copyText } from '../../ui/files';
 import { RobotSays } from '../../ui/Robot';
 import { BackupNudge } from '../../ui/BackupNudge';
-import { shareResult, whatsappUrl } from '../../ui/share';
+import { resultImage, shareResult, whatsappUrl } from '../../ui/share';
 import { Confetti } from './KidParts';
 
 /** End of the screen-time challenge: earned minutes + share with a parent. */
 export function ChallengeSummary({ result, onDone }: { result: ChallengeResult; onDone: () => void }) {
   const { L, toast } = useApp();
   const [shared, setShared] = useState(false);
+  const [image, setImage] = useState<Blob | null>(null);
+  useEffect(() => {
+    let mounted = true;
+    void resultImage(result).then(blob => { if (mounted) setImage(blob); }).catch(() => undefined);
+    return () => { mounted = false; };
+  }, [result]);
   const text = challengeShareText(result);
   const great = result.correct >= result.total * 0.7;
 
   const share = async () => {
-    const r = await shareResult(result);
+    const r = await shareResult(result, image);
     if (r === 'shared') {
       setShared(true);
       toast(L('Geteilt ✓', 'Shared ✓'));
@@ -49,21 +55,17 @@ export function ChallengeSummary({ result, onDone }: { result: ChallengeResult; 
       </a>
       {shared && <p className="small muted center" style={{ margin: 0 }}>{L('Jetzt auf die Freigabe der Spielzeit warten 😉', 'Now wait for your screen time to be unlocked 😉')}</p>}
 
-      {result.wrong.length > 0 && (
-        <section className="card" aria-label={L('Diese Wörter üben wir noch', 'Words to practise')}>
-          <h3>📝 {L('Diese Wörter üben wir noch', 'Words to practise')}</h3>
-          <div className="list" style={{ boxShadow: 'none', background: 'var(--surface-2)' }}>
-            {result.wrong.map((w) => (
-              <div key={w.english} className="list-item">
-                <span className="main">
-                  <span className="primary" style={{ display: 'block' }} lang="en">{w.english}</span>
-                  <span className="secondary" lang="de">{w.german}</span>
-                </span>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
+      <section className="card" aria-label={L('Alle abgefragten Wörter', 'All words in this round')}>
+        <h3>📝 {L('Alle abgefragten Wörter', 'All words in this round')}</h3>
+        <ol style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '6px 16px', margin: 0, paddingInlineStart: 20 }}>
+          {result.words.map(w => (
+            <li key={w.id} className="small" style={{ overflowWrap: 'anywhere' }}>
+              {w.correct ? <span lang="en">{w.english}</span> : <s lang="en">{w.english}</s>}
+              {' '}<span style={{ color: w.correct ? 'var(--green)' : 'var(--red)' }} aria-label={w.correct ? L('richtig', 'correct') : L('falsch', 'incorrect')}>{w.correct ? '✓' : '✗'}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
       <BackupNudge />
       <button className="btn block secondary" onClick={onDone}>{L('Fertig', 'Done')}</button>
     </div>

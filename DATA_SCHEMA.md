@@ -111,3 +111,7 @@ Spalten: `id, english, german, type, level, categories, tags, alternatives_en, a
 ```
 
 Validierung: `grade` ∈ 5-6/7-8/9-10, `words` 5–50, `minutesPerWord` > 0 und ≤ 10, `hash` 40–60 Zeichen base64url. Die PIN selbst ist nie enthalten. Der Salt ist absichtlich fest, damit gleiche PINs gleiche Hashes ergeben und Folge-Codes derselben Eltern ohne PIN-Abfrage übernommen werden. Eine 4-stellige PIN ist auf dem Gerät ohnehin nicht gegen Durchprobieren zu schützen; sie ist eine Hürde im Haushalt, keine Sicherheitsgrenze.
+
+## Elternpaket (v1, getrennt vom Voll-Backup)
+
+`schema: "personal-english-trainer/family"`, `version: 1`, `setup` als PET1-Code (kein PIN-Klartext), optional `vocab` als validierter JSON-/CSV-Text und `assignment` als Unit oder Seitenbereich. Maximal 2 MB. Das Paket ist keine Sicherung der Lerndaten; privat teilen. Importiert wird nur nach Vorschau und Bestätigung: bestehende Wörter bleiben unverändert, optionale neue Wörter und Einstellungen werden zusammen gespeichert. Eine andere Eltern-PIN erfordert die bisherige Entsperrung. Keine Schema-Migration.

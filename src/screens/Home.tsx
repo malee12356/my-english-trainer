@@ -66,6 +66,10 @@ function AdultHome() {
 
   return (
     <main className="page">
+      <nav className="row wrap" aria-label={L('Weitere Einstiege', 'More ways to start')}>
+        <a className="btn small secondary" href="#/parents">{L('Für Eltern', 'For parents')}</a>
+        <a className="btn small secondary" href="#/kids">My English Trainer Kids</a>
+      </nav>
       <p className="subtitle" style={{ margin: '8px 0 0' }}>
         {now.toLocaleDateString(lang === 'de' ? 'de-DE' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
       </p>

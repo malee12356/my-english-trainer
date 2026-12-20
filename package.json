@@ -1,7 +1,7 @@
 {
   "name": "personal-english-trainer",
   "private": true,
-  "version": "0.9.2",
+  "version": "0.9.3",
   "type": "module",
   "description": "Offline-first English learning PWA for German speakers (A2/B1 → B2).",
   "license": "UNLICENSED",
@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "dexie": "^4.4.7",
+    "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "ts-fsrs": "^6.0.1"
@@ -24,6 +25,7 @@
   "devDependencies": {
     "@playwright/test": "^1.63.0",
     "@types/node": "^22.20.7",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",

@@ -74,7 +74,7 @@ export function SettingsScreen() {
               <span className="grow small">
                 <strong style={{ display: 'block' }}>{L('Von den Eltern eingestellt', 'Set by parents')}</strong>
                 {settings.profile === 'kid'
-                  ? L(`Schüler · ${grade.de} · ${settings.challengeWords ?? 20} Wörter · ${String(settings.minutesPerWord ?? 1).replace('.', ',')} Min. pro Wort`, `Pupil · ${grade.en} · ${settings.challengeWords ?? 20} words · ${settings.minutesPerWord ?? 1} min per word`)
+                  ? L(`Schüler · ${grade.de} · ${settings.challengeWords ?? 20} Wörter · 5 richtige = 5 Min.`, `Pupil · ${grade.en} · ${settings.challengeWords ?? 20} words · 5 correct = 5 min`)
                   : L('Erwachsene', 'Adults')}
               </span>
             </div>
@@ -94,9 +94,7 @@ export function SettingsScreen() {
             <select className="select" style={{ width: 'auto', minHeight: 36, padding: '4px 30px 4px 8px', fontSize: 15, backgroundPosition: 'calc(100% - 16px) 15px, calc(100% - 10px) 15px' }} value={settings.challengeWords ?? 20} onChange={(e) => updateSettings({ challengeWords: Number(e.target.value) })} aria-label={L('Wörter pro Challenge', 'Words per challenge')}>
               {[10, 15, 20, 25, 30].map((n) => <option key={n} value={n}>{n} {L('Wörter', 'words')}</option>)}
             </select>
-            <select className="select" style={{ width: 'auto', minHeight: 36, padding: '4px 30px 4px 8px', fontSize: 15, backgroundPosition: 'calc(100% - 16px) 15px, calc(100% - 10px) 15px' }} value={settings.minutesPerWord ?? 1} onChange={(e) => updateSettings({ minutesPerWord: Number(e.target.value) })} aria-label={L('Minuten pro richtigem Wort', 'Minutes per correct word')}>
-              {[0.5, 1, 2].map((n) => <option key={n} value={n}>{String(n).replace('.', ',')} {L('Min/Wort', 'min/word')}</option>)}
-            </select>
+            <span>{L('5 richtige = 5 Min.', '5 correct = 5 min')}</span>
           </div>
         )}
         {settings.profile === 'kid' && <ActiveHomeworkSettings />}

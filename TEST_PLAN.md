@@ -138,3 +138,10 @@ Version unter Einstellungen → Info prüfen. Ergebnis je Punkt abhaken.
 | 8 | Lernen im Flugmodus | E1, E2E offline |
 | 9 | Backup exportieren & wiederherstellen | F1–F2, E2E backup |
 | 10 | Update ohne Datenverlust | G1–G2, Migrationstest |
+
+## 0.9.3: Abnahme auf echtem iPhone
+
+- Kids-Link in Safari öffnen, Elternseite per Kamera-QR auf einem anderen Gerät öffnen.
+- Als Elternteil Paket erstellen und privat als Datei teilen (gegebenenfalls über „In Dateien sichern“). Auf dem Kindergerät die Datei in genau der App-Instanz öffnen, in der gelernt wird. Vorschau, gleichbleibende PIN, wiederholter Import und Erhalt vorhandener Vokabeln/XP prüfen.
+- Challenge: erste Runde, Mischung in der Folgerunde, 5-Minuten-Blöcke und komplettes Ergebnisbild in der iOS-Teilen-Auswahl prüfen.
+- Vokabeltest: Auswahl nach Seiten/Unit/manuell, Lückensatz, Übersetzung ohne Beispielsatz; kein Feedback vor Ende und keine Spielzeit für den Test.

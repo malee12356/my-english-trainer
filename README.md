@@ -8,6 +8,14 @@ Die App ergänzt ein persönliches English-Projekt in ChatGPT: Dort entstehen in
 >
 > App-URL (nach Merge auf `main` und einmaliger Pages-Aktivierung): **https://malee12356.github.io/my-english-trainer/**
 
+## Für Eltern & Kids · ab Version 0.9.3
+
+- [My English Trainer Kids](https://malee12356.github.io/my-english-trainer/#/kids): am Kindergerät öffnen, Elternseite per QR-Code aufrufen oder ein vorbereitetes Elternpaket einlesen.
+- [Für Eltern](https://malee12356.github.io/my-english-trainer/#/parents): im Browser ohne Konto Regeln, PIN und optional Vokabeln kombinieren. Der Foto-Prompt steckt direkt im Formular.
+- [Bebilderte Eltern-Kurzanleitung (PDF)](docs/Eltern-Kurzanleitung.pdf).
+
+Die App versendet keine Daten. Eltern teilen das Paket privat, das Kind importiert es nach Vorschau. Existierende Wörter und der Lernfortschritt werden nicht ersetzt.
+
 ## Funktionen (v0.1.0)
 
 | Bereich | Umgesetzt |
@@ -20,7 +28,7 @@ Die App ergänzt ein persönliches English-Projekt in ChatGPT: Dort entstehen in
 | Schülermodus | Profil „Schüler“ mit Klassenstufe 5–6 / 7–8 / 9–10: Roboter-Maskottchen Robo, XP, Level, Sterne, Abzeichen, Tagesmissionen, buntes Design, Themen Schule / Familie & Tiere / Alltag mit ~120 Standardvokabeln, Schüler-Prompt für ChatGPT |
 | Eltern-PIN & Einrichtung | Eltern richten die Schüler-App per Einrichtungscode (WhatsApp) ein; Profil, Klasse und Spielzeit-Regeln sind mit Eltern-PIN gesperrt |
 | Schulbuch: Unit & Seite | Vokabeln per Foto mit Unit und Seite importieren; „Hausaufgabe üben“ für eine Unit oder Seiten von–bis |
-| Spielzeit-Challenge | Schüler schreiben (oder sprechen) 20 unsichere Wörter; 1 Minute Spielzeit pro richtigem Wort; Ergebnis per WhatsApp/Teilen an die Eltern |
+| Spielzeit-Challenge | Neue Wörter und Wiederholungen; je 5 richtige = 5 Minuten; vollständige Wortliste im Ergebnis und beim Teilen |
 | Standardvokabeln | 163 allgemeine Einträge für alle Themenmodi, beim ersten Start automatisch geladen (einmalig); fehlende jederzeit ergänzbar |
 | Import | JSON & CSV aus Datei (Dateien-App) oder Zwischenablage, Validierung, Vorschau, Duplikate, Aktualisierungen, Kategorien automatisch, Fortschritt bleibt erhalten, Bestätigung nötig |
 | ChatGPT-Assistent | Konfigurierbarer Prompt (Anzahl, Thema, Fokus, Niveau, Inhaltsarten) zum Kopieren |
