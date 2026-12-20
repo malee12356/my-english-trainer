@@ -11,10 +11,10 @@ import { Confetti } from './KidParts';
 export function ChallengeSummary({ result, onDone }: { result: ChallengeResult; onDone: () => void }) {
   const { L, toast } = useApp();
   const [shared, setShared] = useState(false);
-  const [image, setImage] = useState<Blob | null>(null);
+  const [image, setImage] = useState<Blob | null>();
   useEffect(() => {
     let mounted = true;
-    void resultImage(result).then(blob => { if (mounted) setImage(blob); }).catch(() => undefined);
+    void resultImage(result).then(blob => { if (mounted) setImage(blob); }).catch(() => { if (mounted) setImage(null); });
     return () => { mounted = false; };
   }, [result]);
   const text = challengeShareText(result);
@@ -47,7 +47,7 @@ export function ChallengeSummary({ result, onDone }: { result: ChallengeResult; 
         <div className="muted small">{result.finishedAt.toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}</div>
       </div>
 
-      <button className="btn block big" onClick={share}>
+      <button className="btn block big" disabled={image === undefined} onClick={share}>
         📤 {L('Fortschritt teilen', 'Share progress')}
       </button>
       <a className="btn block secondary" href={whatsappUrl(text)} target="_blank" rel="noopener noreferrer">
