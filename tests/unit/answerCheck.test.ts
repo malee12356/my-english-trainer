@@ -93,3 +93,20 @@ describe('text helpers', () => {
     expect(r.diff.at(-1)).toEqual({ kind: 'missing', expected: 'area' });
   });
 });
+
+describe('textbook alternatives', () => {
+  it.each(['which clubs jokes', 'which clubs/jokes?', 'which clubs?', 'which jokes?', 'Which clubs / jokes / ...?'])('counts %s as fully correct', (given) => {
+    const accepted = acceptedAnswers({ english: 'Which clubs/jokes/...?', german: 'Welche Clubs/Witze/…?', alternatives_en: [], alternatives_de: [] }, 'de-en');
+    const result = checkAnswer(given, accepted, { typoTolerance: false });
+    expect(result.grade).toBe(3);
+    expect(result.diff.every(word => word.kind === 'ok')).toBe(true);
+  });
+  it('does not loosen spelling and unrelated slashes', () => {
+    expect(checkAnswer('which jokes?', ['Which clubs/jokes/…?']).grade).toBe(3);
+    expect(checkAnswer('which clubbs jokes', ['Which clubs/jokes/…?']).grade).toBeLessThan(3);
+    expect(checkAnswer('which', ['Which clubs/jokes/…?']).grade).toBeLessThan(3);
+    expect(checkAnswer('either', ['either/or'], { typoTolerance: false }).verdict).toBe('wrong');
+    expect(checkAnswer('12 25', ['12/25'], { typoTolerance: false }).verdict).toBe('wrong');
+    expect(checkAnswer('km h', ['km/h'], { typoTolerance: false }).verdict).toBe('wrong');
+  });
+});

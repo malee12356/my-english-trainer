@@ -9,6 +9,7 @@ import { Learn } from './screens/Learn';
 import { VocabTestScreen } from './screens/VocabTest';
 import { SessionScreen } from './screens/Session';
 import { Vocab } from './screens/Vocab';
+import { ChallengeHistory } from './screens/kids/ChallengeHistory';
 import { SettingsScreen } from './screens/Settings';
 
 const ItemEditor = lazy(() => import('./screens/ItemEditor').then((m) => ({ default: m.ItemEditor })));
@@ -68,7 +69,7 @@ const TABS = [
 ];
 const TAB_OF: Record<string, string> = {
   home: 'home', learn: 'learn', vocab: 'vocab', item: 'vocab', stats: 'stats', settings: 'settings',
-  import: 'settings', prompt: 'settings', backup: 'settings', info: 'settings', 'speech-test': 'settings', challenge: 'home', setup: 'settings', homework: 'learn', 'vocab-test': 'learn',
+  import: 'settings', prompt: 'settings', backup: 'settings', info: 'settings', 'speech-test': 'settings', challenge: 'home', 'challenge-history': 'home', setup: 'settings', homework: 'learn', 'vocab-test': 'learn',
 };
 
 export function App() {
@@ -135,6 +136,7 @@ export function App() {
     case 'info': screen = <InfoScreen />; break;
     case 'speech-test': screen = <SpeechTestScreen />; break;
     case 'challenge': screen = <ChallengeStart />; break;
+    case 'challenge-history': screen = <ChallengeHistory />; break;
     case 'setup': screen = <SetupLinkScreen />; break;
     case 'kids': screen = <FamilyChildScreen />; break;
     case 'parents': screen = <FamilyParentScreen />; break;

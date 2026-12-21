@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { challengeShareText, earnsReward, minutesEarnedToday, planChallenge, rewardMinutes } from '../../src/domain/challenge';
+import { combinedChallengeShareText, completedChallenges, isDailyChallengeLimit, remainingChallengeMinutes, challengeShareText, earnsReward, minutesEarnedToday, planChallenge, rewardMinutes } from '../../src/domain/challenge';
 import { draftToItem, parseImport } from '../../src/domain/importer';
 import { indexProgress } from '../../src/domain/planner';
 import { applyReview, deterministicEngine, newProgress, setEngineForTests } from '../../src/domain/scheduler';
@@ -77,5 +77,25 @@ describe('screen-time challenge', () => {
     expect(text).toContain('14 von 20 Wörtern richtig geschrieben');
     expect(text).toContain('Verdiente Spielzeit: 10 Minuten');
     expect(text).toContain('✗ umbrella');
+  });
+});
+
+describe('collected challenge results', () => {
+  it('totals by local completion date and includes capped rounds in the report', () => {
+    const prev = new Date('2026-11-26T23:59:00');
+    const words = [{ id: 'one', english: 'dog', german: 'Hund', correct: true }];
+    const round = (id: string, minutes: number, when: Date): StudySession => ({
+      id, startedAt: prev.toISOString(), activeMs: 2000, topic: 'all', method: 'writing',
+      answered: 5, correct: 5, kind: 'challenge', rewardMinutes: minutes,
+      challengeResult: { finishedAt: when.toISOString(), words, correct: 5, total: 5, answer: 'writing' },
+    });
+    const data = [round('before', 5, prev), round('first', 10, NOW), round('capped', 0, NOW)];
+    expect(minutesEarnedToday(data, NOW)).toBe(10);
+    expect(remainingChallengeMinutes(10, 10)).toBe(0);
+    expect(remainingChallengeMinutes(null, 10)).toBe(Infinity);
+    expect(isDailyChallengeLimit(12)).toBe(false);
+    const rounds = completedChallenges(data);
+    expect(rounds.map(x => x.minutes)).toEqual([10, 0, 5]);
+    expect(combinedChallengeShareText(rounds.slice(0, 2))).toContain('Gesamt: 10 Minuten · 2 Challenges');
   });
 });

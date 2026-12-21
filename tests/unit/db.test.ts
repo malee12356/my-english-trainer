@@ -2,7 +2,7 @@ import Dexie from 'dexie';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { TrainerDB, setDbForTests } from '../../src/db/db';
 import { createBackup, itemsToCsv, itemsToImportJson, restoreBackup, validateBackup } from '../../src/db/backup';
-import { addItem, applyImport, autoLoadStarterOnFirstStart, deleteItems, ensureSetup, getSettings, loadSnapshot, recordAnswer, saveSettings, startSession } from '../../src/db/repo';
+import { addItem, applyImport, autoLoadStarterOnFirstStart, deleteItems, ensureSetup, finishChallenge, getSettings, loadSnapshot, recordAnswer, saveSettings, startSession, updateSession } from '../../src/db/repo';
 import { parseImport, planImport } from '../../src/domain/importer';
 import { deterministicEngine, setEngineForTests } from '../../src/domain/scheduler';
 import { levelInfo, totalXp } from '../../src/domain/gamification';
@@ -229,4 +229,20 @@ it('preserves a 0.9.1 level-5 backup while setting, changing and clearing homewo
     expect(after.logs).toEqual(before.logs);
     expect(after.sessions).toEqual(before.sessions);
   }
+});
+
+it('applies the daily cap atomically and persists a round only once', async () => {
+  await saveSettings({ dailyChallengeLimit: 10 });
+  const a = await startSession('all', 'writing');
+  const b = await startSession('all', 'writing');
+  await Promise.all([updateSession(a.id, { kind: 'challenge' }), updateSession(b.id, { kind: 'challenge' })]);
+  const result = { total: 10, correct: 10, minutes: 10, finishedAt: new Date(), answer: 'writing' as const,
+    words: [{ id: 'one', english: 'dog', german: 'Hund', correct: true }] };
+  const earned = await Promise.all([finishChallenge(a.id, result), finishChallenge(b.id, result)]);
+  expect(earned.sort((x, y) => x - y)).toEqual([0, 10]);
+  const first = await current.sessions.get(a.id);
+  expect(await finishChallenge(a.id, result)).toBe(first?.rewardMinutes);
+  const stored = await current.sessions.toArray();
+  expect(stored).toHaveLength(2);
+  expect(stored.every(s => s.challengeResult?.words[0].english === 'dog')).toBe(true);
 });

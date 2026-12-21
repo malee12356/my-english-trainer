@@ -27,6 +27,23 @@ export function acceptedAnswers(item: Pick<Item, 'english' | 'german' | 'alterna
 const PUNCT = /[.,!?;:"'()…‘’“”]/g;
 const DE_ARTICLE = /^(der|die|das|ein|eine) /;
 
+/** Expand only textbook lists with explicit trailing /... or /…. */
+function textbookOptionMatch(given: string, accepted: string[]): string | undefined {
+  const listAnswer = normalize(given.replace(/\//g, ' '));
+  if (!listAnswer) return undefined;
+  for (const target of accepted) {
+    const list = /^(?:(?<prefix>[^/\r\n]+?)\s+)?(?<choices>[\p{L}\p{M}'’-]+(?:\s*\/\s*[\p{L}\p{M}'’-]+)+)\s*\/\s*(?:\.{3}|…)\s*(?<tail>[?!.]*)$/u.exec(target.trim())?.groups;
+    if (!list) continue;
+    const choices = list.choices.split('/').map(choice => choice.trim());
+    const prefix = list.prefix ? list.prefix + ' ' : '';
+    for (const choice of [choices.join(' '), ...choices]) {
+      const candidate = prefix + choice + list.tail;
+      if (normalize(candidate) === listAnswer) return candidate;
+    }
+  }
+  return undefined;
+}
+
 /**
  * Compare a typed answer with the accepted answers.
  * - case is ignored (noted if it differs, e.g. proper nouns or "I")
@@ -79,6 +96,9 @@ export function checkAnswer(
     if (rawGiven.replace(/[^.,!?;:]/g, '') !== rawTarget.replace(/[^.,!?;:]/g, '')) notes.push('punctuation');
     return { verdict: 'correct', target: b.target, diff: wordDiff(given, b.target), notes, grade: 3 };
   }
+
+  const option = textbookOptionMatch(given, accepted);
+  if (option) return { verdict: 'correct', target: option, diff: wordDiff(given.replace(/\//g, ' '), option), notes: ['alternative'], grade: 3 };
 
   const tn = normalize(b.target);
   if (typoTolerance && b.dist <= typoBudget(tn.length)) {

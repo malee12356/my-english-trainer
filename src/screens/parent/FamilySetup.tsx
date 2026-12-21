@@ -8,6 +8,8 @@ import { scopeLabel } from '../../domain/scope';
 import { navigate, useApp, useSnapshot } from '../../state';
 import { NavBar, useConfirm } from '../../ui/components';
 import { copyText, readFileAsText, saveFile } from '../../ui/files';
+import { isDailyChallengeLimit } from '../../domain/challenge';
+import { DailyChallengeLimit } from './DailyChallengeLimit';
 import { PinUnlockSheet } from './ParentUI';
 
 const appLink = (tab: string) => `${location.origin}${location.pathname}#/${tab}`;
@@ -17,6 +19,9 @@ export function FamilyParentScreen() {
   const { L } = useApp();
   const [grade, setGrade] = useState<KidGrade>('5-6');
   const [words, setWords] = useState(20);
+  const [limit, setLimit] = useState('');
+  const dailyChallengeLimit = limit === '' ? null : /^\d+$/.test(limit) ? Number(limit) : NaN;
+  const limitOK = isDailyChallengeLimit(dailyChallengeLimit);
   const [pin, setPin] = useState('');
   const [again, setAgain] = useState('');
   const [vocab, setVocab] = useState('');
@@ -34,13 +39,13 @@ export function FamilyParentScreen() {
   const rangeOK = !hasScope || (!!from && Number(from) >= 1 && Number(to || from) >= Number(from));
   const invalidate = () => { setPrepared(''); setMessage(''); };
   const make = async () => {
-    if (!PIN_RE.test(pin) || pin !== again || invalid || !rangeOK || busy) return;
+    if (!PIN_RE.test(pin) || pin !== again || invalid || !rangeOK || !limitOK || busy) return;
     setBusy(true);
     setMessage('');
     setPrepared('');
     try {
       const file = writeFamilyPackage({
-        setup: { v: 1, profile: 'kid', grade, words, minutesPerWord: 1, lock: await makeLock(pin) },
+        setup: { v: 1, profile: 'kid', grade, words, minutesPerWord: 1, dailyChallengeLimit, lock: await makeLock(pin) },
         vocab,
         assignment: hasScope ? { pageFrom: Number(from), pageTo: Number(to || from) } : undefined,
       });
@@ -57,6 +62,7 @@ export function FamilyParentScreen() {
       <h2>{L('1. Regeln festlegen','1. Set the rules')}</h2>
       <label className="field">{L('Klassenstufe','School year')}<select className="select" value={grade} onChange={e => { invalidate(); setGrade(e.target.value as KidGrade); }}>{KID_GRADES.map(g => <option key={g.id} value={g.id}>{L(g.de,g.en)}</option>)}</select></label>
       <label className="field">{L('Wörter pro Runde','Words per round')}<select className="select" value={words} onChange={e => { invalidate(); setWords(Number(e.target.value)); }}>{[10,15,20,25,30].map(n => <option key={n}>{n}</option>)}</select></label>
+      <DailyChallengeLimit value={limit} onChange={v => { invalidate(); setLimit(v); }} />
       <p className="small">{L('Je 5 richtige Wörter bringen 5 Minuten. Die App schaltet keine Bildschirmzeit frei.', 'Each block of 5 correct words earns 5 minutes. The app does not unlock device screen time.')}</p>
       <div className="grid-2">
         <label className="field">{L('Eltern-PIN','Parent PIN')}<input className="input" type="password" autoComplete="new-password" inputMode="numeric" maxLength={8} value={pin} onChange={e => { invalidate(); setPin(e.target.value.replace(/\D/g,'')); }} /></label>
@@ -96,7 +102,7 @@ export function FamilyParentScreen() {
     </section>
     <section className="kid-card purple stack">
       <h2>{L('3. Paket ans Kind schicken','3. Send the package to your child')}</h2>
-      <button className="btn block" disabled={!PIN_RE.test(pin) || pin !== again || invalid || !!fileError || !rangeOK || busy} onClick={() => void make()}>{L('Elternpaket erstellen','Create parent package')}</button>
+      <button className="btn block" disabled={!PIN_RE.test(pin) || pin !== again || invalid || !!fileError || !rangeOK || !limitOK || busy} onClick={() => void make()}>{L('Elternpaket erstellen','Create parent package')}</button>
       {prepared && <button className="btn block secondary" onClick={() => void saveFile(name, prepared, 'application/json')}>{L('Elternpaket teilen oder speichern','Share or save parent package')}</button>}
       <button className="btn ghost" onClick={async () => setMessage(await copyText(appLink('kids')) ? L('Kids-Link kopiert.','Kids link copied.') : appLink('kids'))}>{L('Kids-Link kopieren','Copy Kids link')}</button>
       {message && <p role="status">{message}</p>}
@@ -172,6 +178,9 @@ export function FamilyChildScreen() {
       {data && snap && <section className="banner ok stack" aria-label={L('Paketvorschau','Package preview')}>
         <strong>{L('Paketvorschau','Package preview')}</strong>
         <p>{L(gradeInfo(data.setup.grade).de, gradeInfo(data.setup.grade).en)} · {data.setup.words} {L('Wörter pro Runde','words per round')}</p>
+        {data.setup.dailyChallengeLimit !== undefined && <p>{data.setup.dailyChallengeLimit === null
+          ? L('Kein Tageslimit für die Spielzeit.', 'No daily screen time limit.')
+          : L(`Tageslimit: ${data.setup.dailyChallengeLimit} Minuten`, `Daily limit: ${data.setup.dailyChallengeLimit} minutes`)}</p>}
         <p>{L(`${plan?.counts.new ?? 0} neue Wörter. Vorhandene Wörter und Lernfortschritt bleiben unverändert.`, `${plan?.counts.new ?? 0} new words. Existing words and learning history are kept.`)}</p>
         {data.assignment && <p>{L('Hausaufgabe','Assignment')}: {scopeLabel(data.assignment, lang)}</p>}
         {plan && <ul>{plan.rows.slice(0, 5).map(r => <li key={r.index}>{r.draft?.english} · {r.draft?.german}</li>)}</ul>}
