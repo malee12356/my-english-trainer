@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { DEFAULT_CHALLENGE_WORDS, minutesEarnedToday, planChallenge, rewardMinutes } from '../../domain/challenge';
+import { DEFAULT_CHALLENGE_WORDS, minutesEarnedToday, planChallenge, remainingChallengeMinutes, rewardMinutes } from '../../domain/challenge';
 import { inScope, scopeLabel } from '../../domain/scope';
 import { indexProgress } from '../../domain/planner';
 import { navigate, useApp, useSnapshot } from '../../state';
@@ -19,7 +19,8 @@ export function ChallengeStart() {
   const fresh = round.filter(word => word.isNew).length;
   if (!snap) return <main className="page" aria-busy="true" />;
   const today = minutesEarnedToday(snap.sessions);
-  const max = rewardMinutes(available);
+  const remaining = remainingChallengeMinutes(settings.dailyChallengeLimit, today);
+  const max = Math.min(rewardMinutes(available), remaining);
 
   return (
     <main className="page">
@@ -28,8 +29,8 @@ export function ChallengeStart() {
         {assigned && <div className="banner ok" role="status">📚 {L('Aktuelle Hausaufgabe', 'Current assignment')}: {scopeLabel(assigned, lang)}</div>}
         {available > 0 && <RobotSays mood="happy" stage={3}>
           {L(
-            `Heute in der Runde: ${fresh} neue Wörter und ${available - fresh} Wiederholungen. Bis zu ${max} Minuten Spielzeit!`,
-            `This round: ${fresh} new words and ${available - fresh} review words. Earn up to ${max} minutes!`,
+            `Heute in der Runde: ${fresh} neue Wörter und ${available - fresh} Wiederholungen. ${remaining === 0 ? 'Tageslimit erreicht, du kannst weiterüben.' : `Bis zu ${max} Minuten Spielzeit!`}`,
+            `This round: ${fresh} new words and ${available - fresh} review words. ${remaining === 0 ? 'Daily limit reached; you can keep practising.' : `Earn up to ${max} minutes!`}`,
           )}
         </RobotSays>}
         {available > 0 && <p className="small muted" role="status">{L(`${eligible.length} Wörter im Übungsbereich · ${fresh} neu in dieser Runde`, `${eligible.length} words in scope · ${fresh} new this round`)}</p>}
@@ -38,10 +39,12 @@ export function ChallengeStart() {
           <ul className="small" style={{ margin: '6px 0 0', paddingLeft: 18 }}>
             <li>{L('Du siehst das deutsche Wort und schreibst (oder sprichst) das englische.', 'You see the German word and write (or say) the English one.')}</li>
             <li>{L('Je 5 richtige Wörter bringen 5 Minuten. Beispiel: 9 richtig = 5 Minuten.', 'Every 5 correct words earn 5 minutes. Example: 9 right = 5 minutes.')}</li>
-            <li>{L('Am Ende kannst du dein Ergebnis per WhatsApp schicken.', 'At the end you can send your result via WhatsApp.')}</li>
+            <li>{L('Du kannst mehrere Runden gesammelt als Übersicht teilen.', 'You can share multiple rounds in one summary.')}</li>
           </ul>
         </div>
         {today > 0 && <div className="banner ok small">🎮 {L(`Heute schon verdient: ${today} Minuten`, `Earned today: ${today} minutes`)}</div>}
+        {settings.dailyChallengeLimit != null && <p className="small muted">{L(`Tageslimit: ${settings.dailyChallengeLimit} Minuten`, `Daily limit: ${settings.dailyChallengeLimit} minutes`)}</p>}
+        <button className="btn block secondary" onClick={() => navigate('/challenge-history')}>🎮 {L('Spielzeitübersicht', 'Screen time summary')}</button>
         {available === 0 ? (
           <div className="banner">{assigned
             ? eligible.length

@@ -10,6 +10,7 @@
  * - A setup code transports profile settings from the parent's app to the
  *   pupil's app (e.g. via WhatsApp): "PET1-" + base64url(JSON).
  */
+import { isDailyChallengeLimit } from './challenge';
 import type { KidGrade } from './grades';
 
 export const PIN_RE = /^\d{4,8}$/;
@@ -27,6 +28,7 @@ export interface SetupConfig {
   grade: KidGrade;
   words: number;
   minutesPerWord: number;
+  dailyChallengeLimit?: number | null;
   lock: ParentLock;
 }
 
@@ -86,7 +88,8 @@ export function decodeSetup(text: string): SetupConfig | null {
   if (!Number.isInteger(words) || words < 5 || words > 50) return null;
   if (!(mpw > 0 && mpw <= 10)) return null;
   if (!lock || lock.v !== 1 || typeof lock.hash !== 'string' || !/^[A-Za-z0-9_-]{40,60}$/.test(lock.hash)) return null;
-  return { v: 1, profile: 'kid', grade: c.grade as KidGrade, words, minutesPerWord: mpw, lock: { v: 1, hash: lock.hash } };
+  if (c.dailyChallengeLimit !== undefined && !isDailyChallengeLimit(c.dailyChallengeLimit)) return null;
+  return { ...('dailyChallengeLimit' in c ? { dailyChallengeLimit: c.dailyChallengeLimit as number | null } : {}), v: 1, profile: 'kid', grade: c.grade as KidGrade, words, minutesPerWord: mpw, lock: { v: 1, hash: lock.hash } };
 }
 
 export function setupMessage(cfg: SetupConfig, appUrl: string): string {

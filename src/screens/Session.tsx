@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { loadSnapshot, newItemsIntroducedToday, recordAnswer, startSession, updateSession, type Snapshot } from '../db/repo';
+import { finishChallenge, loadSnapshot, newItemsIntroducedToday, recordAnswer, startSession, updateSession, type Snapshot } from '../db/repo';
 import { methodLabel } from '../domain/methods';
 import { indexProgress, planSession } from '../domain/planner';
 import { progressId } from '../domain/scheduler';
@@ -22,7 +22,7 @@ import { createSnapshot } from '../db/snapshots';
 import { BackupNudge } from '../ui/BackupNudge';
 import { ChallengeSummary } from './kids/ChallengeSummary';
 import { hasScope, inScope, planHomework, scopeFromQuery, scopeLabel, scopeQuery } from '../domain/scope';
-import { DEFAULT_CHALLENGE_WORDS, earnsReward, planChallenge, rewardMinutes, type ChallengeAnswer, type ChallengeResult } from '../domain/challenge';
+import { DEFAULT_CHALLENGE_WORDS, earnsReward, minutesEarnedToday, planChallenge, remainingChallengeMinutes, rewardMinutes, type ChallengeAnswer, type ChallengeResult } from '../domain/challenge';
 
 const MAX_IDLE_MS = 60_000;
 const MAX_REPEATS = 2;
@@ -49,6 +49,7 @@ export function SessionScreen() {
   const repeats = useRef(new Map<string, number>());
   /** Challenge: first answer per item → earns screen time? */
   const rewards = useRef(new Map<string, boolean>());
+  const challengeSessions = useRef<StudySession[]>([]);
   const [challengeResult, setChallengeResult] = useState<ChallengeResult | null>(null);
   const taskStart = useRef(Date.now());
   const snapshotDone = useRef(false);
@@ -68,6 +69,7 @@ export function SessionScreen() {
       if (!alive) return;
       const sttUsable = detectSpeechCapabilities().recognitionUsable;
       const scope = scopeFromQuery(new URLSearchParams(scopeKey));
+      if (challenge) challengeSessions.current = s.sessions;
       const scopedItems = hasScope(scope) ? s.items.filter((i) => inScope(i, scope)) : s.items;
       const tasks = challenge
         ? planChallenge(scopedItems, indexProgress(s.progress), new Date(), s.settings.challengeWords ?? DEFAULT_CHALLENGE_WORDS, answerMode === 'speaking' && sttUsable ? 'speaking' : 'writing', s.logs)
@@ -160,7 +162,7 @@ export function SessionScreen() {
         answer: queue.some((t) => t.method === 'speaking') ? 'speaking' : 'writing',
         finishedAt: new Date(),
       };
-      await updateSession(session.id, { rewardMinutes: result.minutes });
+      result.minutes = await finishChallenge(session.id, result);
       setChallengeResult(result);
     }
     haptic();
@@ -196,7 +198,7 @@ export function SessionScreen() {
         </div>
         {challenge ? (
           <span key={stats.answered} className="xp-pill xp-pop" aria-label={L('verdiente Minuten', 'minutes earned')}>
-            🎮 {rewardMinutes([...rewards.current.values()].filter(Boolean).length)} min
+            🎮 {Math.min(rewardMinutes([...rewards.current.values()].filter(Boolean).length), remainingChallengeMinutes(settings.dailyChallengeLimit, minutesEarnedToday(challengeSessions.current)))} min
           </span>
         ) : (
           kid && (

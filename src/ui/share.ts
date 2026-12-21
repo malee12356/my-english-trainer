@@ -72,3 +72,49 @@ export async function shareResult(r: ChallengeResult, prepared?: Blob | null): P
     return (e as Error).name === 'AbortError' ? 'cancelled' : 'unsupported';
   }
 }
+
+/** One image for all shown rounds; large histories can always be shared as text. */
+export async function combinedResultImage(rounds: ChallengeResult[], locale: 'de' | 'en'): Promise<Blob | null> {
+  const height = 220 + rounds.reduce((n, r) => n + 96 + Math.ceil(r.words.length / 2) * 55, 0);
+  if (typeof document === 'undefined' || height > 4000) return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 1080; canvas.height = height;
+  const g = canvas.getContext('2d');
+  if (!g) return null;
+  g.fillStyle = '#fff'; g.fillRect(0, 0, canvas.width, height);
+  g.fillStyle = '#6326bd'; g.fillRect(0, 0, canvas.width, 185);
+  g.fillStyle = '#fff'; g.font = 'bold 42px sans-serif';
+  g.fillText(locale === 'de' ? 'English Trainer · Spielzeitübersicht' : 'English Trainer · Screen time summary', 44, 64);
+  g.font = 'bold 56px sans-serif';
+  g.fillText(`${rounds.reduce((n, r) => n + r.minutes, 0)} min · ${rounds.length} ${locale === 'de' ? 'Runden' : 'rounds'}`, 44, 133);
+  let y = 216;
+  for (const r of rounds) {
+    g.fillStyle = '#ede7f9'; g.fillRect(32, y, 1016, 62);
+    g.fillStyle = '#171126'; g.font = 'bold 31px sans-serif';
+    const date = r.finishedAt.toLocaleString(locale === 'de' ? 'de-DE' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+    g.fillText(`${date} · ${r.correct}/${r.total} · ${r.minutes} min`, 50, y + 42, 980);
+    r.words.forEach((w, i) => {
+      const x = 50 + (i % 2) * 510;
+      const line = y + 105 + Math.floor(i / 2) * 55;
+      const word = w.english.replace(/\s+/g, ' ');
+      g.font = '29px sans-serif'; g.fillStyle = w.correct ? '#087738' : '#9d2243';
+      g.fillText(w.correct ? '✓' : '✗', x, line);
+      g.fillStyle = '#171126'; g.fillText(word, x + 40, line, 440);
+      if (!w.correct) g.fillRect(x + 40, line - 9, Math.min(g.measureText(word).width, 440), 2);
+    });
+    y += 96 + Math.ceil(r.words.length / 2) * 55;
+  }
+  return new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+}
+
+export async function shareChallengeOverview(text: string, blob?: Blob | null): Promise<ShareOutcome> {
+  if (!navigator.share) return 'unsupported';
+  try {
+    const file = blob && typeof File !== 'undefined' ? new File([blob], 'english-trainer-spielzeit.png', { type: 'image/png' }) : null;
+    const data: ShareData = { text, title: 'English Trainer' };
+    await navigator.share(file && navigator.canShare?.({ files: [file] }) ? { ...data, files: [file] } : data);
+    return 'shared';
+  } catch (e) {
+    return (e as Error).name === 'AbortError' ? 'cancelled' : 'unsupported';
+  }
+}

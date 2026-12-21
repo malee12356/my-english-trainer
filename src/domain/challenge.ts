@@ -85,5 +85,36 @@ export function challengeShareText(r: ChallengeResult, lang: 'de' | 'en' = 'de')
 /** Minutes of screen time earned today (all challenges). */
 export function minutesEarnedToday(sessions: StudySession[], now = new Date()): number {
   const today = dayKey(now);
-  return sessions.filter((s) => s.kind === 'challenge' && dayKey(s.startedAt) === today).reduce((a, s) => a + (s.rewardMinutes ?? 0), 0);
+  return sessions.filter((s) => s.kind === 'challenge' && dayKey(s.challengeResult?.finishedAt ?? s.endedAt ?? s.startedAt) === today).reduce((a, s) => a + (s.rewardMinutes ?? 0), 0);
+}
+
+/** Limits use whole five-minute blocks, just like challenge rewards. */
+export function isDailyChallengeLimit(value: unknown): value is number | null {
+  return value === null || (typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 1440 && value % 5 === 0);
+}
+
+export function remainingChallengeMinutes(limit: number | null | undefined, earned: number): number {
+  return limit == null || !isDailyChallengeLimit(limit) ? Number.POSITIVE_INFINITY : Math.max(0, 5 * Math.floor((limit - earned) / 5));
+}
+
+export function completedChallenges(sessions: StudySession[]): ChallengeResult[] {
+  return sessions.flatMap((s): ChallengeResult[] => {
+    if (s.kind !== 'challenge') return [];
+    if (s.challengeResult) return [{ ...s.challengeResult, finishedAt: new Date(s.challengeResult.finishedAt), minutes: s.rewardMinutes ?? 0 }];
+    if (!s.rewardMinutes) return []; // Old zero-reward rounds were indistinguishable from abandoned sessions.
+    return [{ total: s.answered, correct: s.correct, minutes: s.rewardMinutes,
+      answer: s.method === 'speaking' ? 'speaking' : 'writing', words: [], finishedAt: new Date(s.endedAt ?? s.startedAt) }];
+  }).filter(r => Number.isFinite(r.finishedAt.getTime())).sort((a, b) => b.finishedAt.getTime() - a.finishedAt.getTime());
+}
+
+export function combinedChallengeShareText(rounds: ChallengeResult[], locale: 'de' | 'en' = 'de'): string {
+  const de = locale === 'de';
+  const date = (d: Date) => d.toLocaleString(de ? 'de-DE' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+  const sum = rounds.reduce((n, r) => n + r.minutes, 0);
+  return [
+    de ? '🎮 English-Trainer · Spielzeitübersicht' : '🎮 English Trainer · Screen time summary',
+    de ? `Gesamt: ${sum} Minuten · ${rounds.length} Challenges` : `Total: ${sum} minutes · ${rounds.length} challenges`,
+    ...rounds.map(r => [`${date(r.finishedAt)} · ${r.correct}/${r.total} ${de ? 'richtig' : 'correct'} · ${r.minutes} min`,
+      r.words.map(w => `${w.correct ? '✓' : '✗'} ${w.english}`).join(', ')].filter(Boolean).join('\n')),
+  ].join('\n\n');
 }

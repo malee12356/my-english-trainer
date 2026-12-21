@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.4
+
+- Mehrere Spielzeit-Challenges gesammelt als Tagesübersicht oder letzte drei Runden teilen; Minuten und Wortergebnisse bleiben lokal erhalten.
+- Optionales Tageslimit in den Eltern-Einstellungen und im Elternpaket. Üben bleibt nach Erreichen des Limits möglich.
+- Lehrbuch-Alternativen wie „Which clubs/jokes/…?“ werden bei richtiger Wortwahl auch ohne Trennzeichen anerkannt.
+
 ## [0.9.3] – 2026-12-20
 
 - Eigene Einstiege für Kids und Eltern; QR-Code zum Elternbereich, Foto-Prompt und privates Elternpaket mit Vorschau.

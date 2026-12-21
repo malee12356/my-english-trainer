@@ -140,6 +140,14 @@ export interface StudySession {
   kind?: 'challenge';
   /** Screen time earned in this challenge (minutes). */
   rewardMinutes?: number;
+  /** Present only after a challenge was completed, including rounds worth 0 min. */
+  challengeResult?: {
+    finishedAt: string;
+    total: number;
+    correct: number;
+    answer: 'writing' | 'speaking';
+    words: { id: string; english: string; german: string; correct: boolean }[];
+  };
 }
 
 export interface Category {
@@ -195,6 +203,8 @@ export interface Settings {
   kidGrade?: '5-6' | '7-8' | '9-10';
   /** Screen-time challenge: number of words and minutes per correct word. */
   challengeWords?: number;
+  /** Optional local daily reward cap; null means unlimited. */
+  dailyChallengeLimit?: number | null;
   /** Optional assignment that restricts every pupil screen-time challenge. */
   activeHomework?: { unit: string } | { pageFrom: number; pageTo: number };
   minutesPerWord?: number;

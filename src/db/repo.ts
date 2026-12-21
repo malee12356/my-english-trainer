@@ -8,6 +8,7 @@ import { applyReview, newProgress, progressId } from '../domain/scheduler';
 import { cleanText, itemKey } from '../domain/text';
 import { builtinCategories, resolveCategoryId } from '../domain/topics';
 import { dayKey } from '../domain/stats';
+import { minutesEarnedToday, remainingChallengeMinutes, rewardMinutes, type ChallengeResult } from '../domain/challenge';
 import { KID_STARTER_SOURCES, type KidGrade } from '../domain/grades';
 import {
   DEFAULT_SETTINGS,
@@ -198,6 +199,24 @@ export async function startSession(topic: string, method: Method | 'auto'): Prom
 
 export async function updateSession(id: string, patch: Partial<StudySession>): Promise<void> {
   await db().sessions.update(id, patch);
+}
+
+/** Read the current limit and award the round exactly once, even across tabs. */
+export async function finishChallenge(id: string, result: ChallengeResult): Promise<number> {
+  const d = db();
+  return d.transaction('rw', d.settings, d.sessions, async () => {
+    const session = await d.sessions.get(id);
+    if (!session || session.kind !== 'challenge') throw new Error('Challenge session does not exist');
+    if (session.challengeResult) return session.rewardMinutes ?? 0;
+    const settings = await d.settings.get('settings');
+    const sessions = await d.sessions.toArray();
+    const remaining = remainingChallengeMinutes(settings?.dailyChallengeLimit, minutesEarnedToday(sessions, result.finishedAt));
+    const minutes = Math.min(rewardMinutes(result.correct), remaining);
+    const { minutes: _preview, finishedAt, ...details } = result;
+    const iso = finishedAt.toISOString();
+    await d.sessions.update(id, { rewardMinutes: minutes, endedAt: iso, challengeResult: { ...details, finishedAt: iso } });
+    return minutes;
+  });
 }
 
 export interface AnswerInput {
@@ -411,6 +430,7 @@ export async function applySetup(cfg: import('../domain/parental').SetupConfig):
     kidGrade: cfg.grade,
     challengeWords: cfg.words,
     minutesPerWord: cfg.minutesPerWord,
+    ...(cfg.dailyChallengeLimit !== undefined ? { dailyChallengeLimit: cfg.dailyChallengeLimit } : {}),
     parentLock: cfg.lock,
     ...(empty ? KID_DEFAULTS : {}),
   });
@@ -438,6 +458,7 @@ export async function applyFamilyPackage(data: FamilyPackage, expectedLockHash: 
       kidGrade: data.setup.grade,
       challengeWords: data.setup.words,
       minutesPerWord: 1,
+      ...(data.setup.dailyChallengeLimit !== undefined ? { dailyChallengeLimit: data.setup.dailyChallengeLimit } : {}),
       parentLock: data.setup.lock,
       ...(data.assignment ? { activeHomework: data.assignment } : {}),
     });

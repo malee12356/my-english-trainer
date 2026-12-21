@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { loadStarterContent, removeStarterPack, requestPersistentStorage, starterPackInfo, type StarterPack } from '../db/repo';
 import { gradeInfo, KID_GRADES, type KidGrade } from '../domain/grades';
+import { SavedDailyChallengeLimit } from './parent/DailyChallengeLimit';
 import { ActiveHomeworkSettings } from './kids/ActiveHomeworkSettings';
 import { DURATIONS } from '../domain/methods';
 import { useApp } from '../state';
@@ -97,6 +98,7 @@ export function SettingsScreen() {
             <span>{L('5 richtige = 5 Min.', '5 correct = 5 min')}</span>
           </div>
         )}
+        {settings.profile === 'kid' && <SavedDailyChallengeLimit key={String(settings.dailyChallengeLimit)} limit={settings.dailyChallengeLimit} save={dailyChallengeLimit => updateSettings({ dailyChallengeLimit })} />}
         {settings.profile === 'kid' && <ActiveHomeworkSettings />}
         {settings.profile === 'kid' && (
           <Segmented

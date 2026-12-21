@@ -57,10 +57,10 @@ Bekannte Namen/Aliase werden den Themenmodi zugeordnet (Erwachsene: `everyday`, 
 | `items` | `id` (UUID) | Inhalt + `key` (Duplikat-Schlüssel), `externalId`, `origin` (`import`/`manual`/`starter`), `favorite`, `archived`, `collections[]`, `schemaVersion` |
 | `progress` | `itemId:skill` | FSRS: `due`, `stability`, `difficulty`, `state` (0 neu, 1 lernen, 2 wiederholen, 3 neu lernen), `reps`, `lapses`, `last_review`, … + Statistik: `correct`, `wrong`, `skipped`, `answered`, `totalResponseMs`, `lastGrade` |
 | `reviewLogs` | auto | Jede Antwort: `itemId`, `skill`, `method`, `topic`, `grade` 1–4, `correct`, `scheduled` (hat den Plan verändert?), `responseMs`, `sessionId`, `ts`, `isNew`, `given` (getippte Antwort bzw. im Speaking Mode der erkannte Text, max. 200 Zeichen – nie Audio) |
-| `sessions` | `id` | `startedAt`, `endedAt`, `activeMs` (gemessen, Leerlauf je Aufgabe max. 60 s), `topic`, `method`, `answered`, `correct`, optional `kind = 'challenge'` + `rewardMinutes` (verdiente Spielzeit) |
+| `sessions` | `id` | `startedAt`, `endedAt`, `activeMs` (gemessen, Leerlauf je Aufgabe max. 60 s), `topic`, `method`, `answered`, `correct`, optional `kind = 'challenge'` + `rewardMinutes` (verdiente Spielzeit) und optional `challengeResult` (Abschlussdatum, Trefferzahl und Wortauswertung für die Sammelübersicht) |
 | `categories` | `id` | Themenmodi (`builtin: true`) und eigene Kategorien |
 | `collections` | `id` | Eigene Sammlungen |
-| `settings` | `'settings'` | Einstellungen (Sprache, Design, Tagesziel, Stimme, Tempo, …, `lastBackupAt`, `sttConsent` = Zustimmung zur Spracherkennung, `starterAutoLoaded` = Standardvokabeln wurden beim ersten Start geladen, `profile` = `adult`/`kid`, `profileChosen`, `kidGrade` = `5-6`/`7-8`/`9-10`, `challengeWords`, `minutesPerWord`, `parentLock` = `{ v: 1, hash }` (PBKDF2-SHA-256 der Eltern-PIN)) |
+| `settings` | `'settings'` | Einstellungen (Sprache, Design, Tagesziel, Stimme, Tempo, …, `lastBackupAt`, `sttConsent` = Zustimmung zur Spracherkennung, `starterAutoLoaded` = Standardvokabeln wurden beim ersten Start geladen, `profile` = `adult`/`kid`, `profileChosen`, `kidGrade` = `5-6`/`7-8`/`9-10`, `challengeWords`, `minutesPerWord`, `dailyChallengeLimit` (optional: null für unbegrenzt oder 0–1440 in Fünferschritten), `parentLock` = `{ v: 1, hash }` (PBKDF2-SHA-256 der Eltern-PIN)) |
 | `snapshots` | auto (`++id`), Index `createdAt` | Automatische Kopien: `createdAt`, `reason` (Anlass, z. B. „Nach einer Lerneinheit“, „Vor dem Import“), `appVersion`, `items`, `logs` (Anzahl), `data` (vollständiges Backup-JSON wie in Abschnitt 3). Max. 10, älteste werden gelöscht. Nicht Teil des Backups; Restore lässt sie unverändert. |
 
 Skills: `comprehension` (EN→DE), `recall` (DE→EN), `writing`, `listening`, `speaking`.
@@ -110,7 +110,7 @@ Spalten: `id, english, german, type, level, categories, tags, alternatives_en, a
 { "v": 1, "profile": "kid", "grade": "5-6", "words": 20, "minutesPerWord": 1, "lock": { "v": 1, "hash": "<PBKDF2-SHA-256, 43 Zeichen base64url>" } }
 ```
 
-Validierung: `grade` ∈ 5-6/7-8/9-10, `words` 5–50, `minutesPerWord` > 0 und ≤ 10, `hash` 40–60 Zeichen base64url. Die PIN selbst ist nie enthalten. Der Salt ist absichtlich fest, damit gleiche PINs gleiche Hashes ergeben und Folge-Codes derselben Eltern ohne PIN-Abfrage übernommen werden. Eine 4-stellige PIN ist auf dem Gerät ohnehin nicht gegen Durchprobieren zu schützen; sie ist eine Hürde im Haushalt, keine Sicherheitsgrenze.
+Validierung: `grade` ∈ 5-6/7-8/9-10, `words` 5–50, `minutesPerWord` > 0 und ≤ 10, `hash` 40–60 Zeichen base64url. Das optionale `dailyChallengeLimit` übernimmt das Tageslimit oder hebt es bei `null` auf. Fehlt es in älteren Codes, bleibt ein bereits eingestelltes Limit erhalten. Die PIN selbst ist nie enthalten. Der Salt ist absichtlich fest, damit gleiche PINs gleiche Hashes ergeben und Folge-Codes derselben Eltern ohne PIN-Abfrage übernommen werden. Eine 4-stellige PIN ist auf dem Gerät ohnehin nicht gegen Durchprobieren zu schützen; sie ist eine Hürde im Haushalt, keine Sicherheitsgrenze.
 
 ## Elternpaket (v1, getrennt vom Voll-Backup)
 

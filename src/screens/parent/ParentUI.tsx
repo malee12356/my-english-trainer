@@ -1,3 +1,5 @@
+import { DailyChallengeLimit } from './DailyChallengeLimit';
+import { isDailyChallengeLimit } from '../../domain/challenge';
 import { useEffect, useState } from 'react';
 import { applySetup } from '../../db/repo';
 import { gradeInfo, KID_GRADES, type KidGrade } from '../../domain/grades';
@@ -148,6 +150,8 @@ export function SetupGeneratorSheet({ open, onClose }: { open: boolean; onClose:
   const { L } = useApp();
   const [grade, setGrade] = useState<KidGrade>('5-6');
   const [words, setWords] = useState(20);
+  const [limit, setLimit] = useState('');
+  const dailyChallengeLimit = limit === '' ? null : /^\d+$/.test(limit) ? Number(limit) : NaN;
   const [a, setA] = useState('');
   const [b, setB] = useState('');
   const [message, setMessage] = useState('');
@@ -158,10 +162,10 @@ export function SetupGeneratorSheet({ open, onClose }: { open: boolean; onClose:
       setMessage('');
     }
   }, [open]);
-  const ok = PIN_RE.test(a) && a === b;
+  const ok = PIN_RE.test(a) && a === b && isDailyChallengeLimit(dailyChallengeLimit);
   const appUrl = `${location.origin}${location.pathname}`;
   const create = async () => {
-    const cfg: SetupConfig = { v: 1, profile: 'kid', grade, words, minutesPerWord: 1, lock: await makeLock(a) };
+    const cfg: SetupConfig = { v: 1, profile: 'kid', grade, words, minutesPerWord: 1, dailyChallengeLimit, lock: await makeLock(a) };
     setMessage(setupMessage(cfg, appUrl));
   };
   const sel = { width: 'auto', minHeight: 38, padding: '6px 32px 6px 10px', backgroundPosition: 'calc(100% - 18px) 16px, calc(100% - 12px) 16px' } as const;
@@ -178,6 +182,7 @@ export function SetupGeneratorSheet({ open, onClose }: { open: boolean; onClose:
             </select>
             <span className="small">{L('5 richtige = 5 Min.', '5 correct = 5 min')}</span>
           </div>
+          <DailyChallengeLimit value={limit} onChange={setLimit} />
           <PinInput value={a} onChange={setA} label={L('Eltern-PIN (4–8 Ziffern)', 'Parent PIN (4–8 digits)')} />
           <PinInput value={b} onChange={setB} label={L('PIN wiederholen', 'Repeat PIN')} />
           {b.length >= 4 && a !== b && <div className="small" style={{ color: 'var(--red)' }}>{L('Die PINs stimmen nicht überein.', 'PINs do not match.')}</div>}
@@ -221,7 +226,7 @@ export function ShareCurrentSetupSheet({ open, onClose }: { open: boolean; onClo
   const lock = settings.parentLock;
   const message = lock
     ? setupMessage(
-        { v: 1, profile: 'kid', grade: settings.kidGrade ?? '5-6', words: settings.challengeWords ?? 20, minutesPerWord: settings.minutesPerWord ?? 1, lock },
+        { v: 1, profile: 'kid', grade: settings.kidGrade ?? '5-6', words: settings.challengeWords ?? 20, minutesPerWord: settings.minutesPerWord ?? 1, dailyChallengeLimit: settings.dailyChallengeLimit ?? null, lock },
         `${location.origin}${location.pathname}`,
       )
     : '';

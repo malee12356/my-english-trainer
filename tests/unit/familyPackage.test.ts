@@ -57,3 +57,16 @@ describe('local parent package', () => {
     expect(await applyFamilyPackage(update, oldLock, true)).toBe(2);
   });
 });
+
+it('transfers a daily reward cap without replacing it when an older package omits it', async () => {
+  const withCap = { ...pkg, setup: { ...pkg.setup, dailyChallengeLimit: 25 } };
+  const withoutVocab = { setup: pkg.setup };
+  const unlimited = { setup: { ...pkg.setup, dailyChallengeLimit: null } };
+  await applyFamilyPackage(readFamilyPackage(writeFamilyPackage(withCap)), undefined, false);
+  expect((await loadSnapshot()).settings.dailyChallengeLimit).toBe(25);
+  await applyFamilyPackage(readFamilyPackage(writeFamilyPackage(withoutVocab)), oldLock, false);
+  expect((await loadSnapshot()).settings.dailyChallengeLimit).toBe(25);
+  await applyFamilyPackage(readFamilyPackage(writeFamilyPackage(unlimited)), oldLock, false);
+  expect((await loadSnapshot()).settings.dailyChallengeLimit).toBeNull();
+  expect(() => writeFamilyPackage({ setup: { ...pkg.setup, dailyChallengeLimit: 26 } })).toThrow();
+});
